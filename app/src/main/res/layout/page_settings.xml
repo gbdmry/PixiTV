@@ -174,7 +174,7 @@
                         android:layout_marginTop="4dp"
                         android:ellipsize="end"
                         android:maxLines="1"
-                        android:text="填写 socks5:// 或 http:// 地址；留空恢复智能模式"
+                        android:text="填写 socks5:// / http:// / https:// 地址；留空恢复智能模式"
                         android:textColor="@color/text_muted"
                         android:textSize="11sp" />
                 </LinearLayout>
@@ -240,7 +240,7 @@
                         android:layout_marginTop="4dp"
                         android:ellipsize="end"
                         android:maxLines="1"
-                        android:text="支持 JSON、Clash / Mihomo YAML（HTTP / SOCKS5）、纯文本地址"
+                        android:text="支持 JSON、Clash / Mihomo YAML（HTTP / HTTPS / SOCKS5）、纯文本地址"
                         android:textColor="@color/text_muted"
                         android:textSize="11sp" />
                 </LinearLayout>

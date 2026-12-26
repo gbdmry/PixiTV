@@ -204,13 +204,17 @@ class SettingsController(
 
     private fun showImportPreview(fileName: String, result: ProxyImportResult) {
         val lines = result.proxies.mapIndexed { index, proxy ->
-            val kind = if (proxy.kind == ProxyKind.SOCKS5) "SOCKS5" else "HTTP"
+            val kind = when (proxy.kind) {
+                ProxyKind.SOCKS5 -> "SOCKS5"
+                ProxyKind.HTTP -> "HTTP"
+                ProxyKind.HTTPS -> "HTTPS"
+            }
             val label = proxy.name.ifBlank { "未命名" }.take(24)
             "${index + 1}. $label · $kind ${proxy.host}:${proxy.port}"
         }.joinToString("\n")
         val message = buildString {
             append("文件：$fileName\n")
-            append("格式：${result.format} · 识别到 ${result.proxies.size} 条 HTTP / SOCKS5 线路\n\n")
+            append("格式：${result.format} · 识别到 ${result.proxies.size} 条 HTTP / HTTPS / SOCKS5 线路\n\n")
             append(lines)
             if (result.warnings.isNotEmpty()) {
                 append("\n\n提示：\n")

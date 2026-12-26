@@ -74,4 +74,16 @@
 
 - Clash / Mihomo 的 `proxies` 列表常见字段：`name`、`type`（`socks5` / `socks` / `http` 等）、`server`、`port`、可选 `username` / `password` / `tls`。
 - V2Ray JSON outbound 常见字段：`protocol`、`settings.servers[].address/port`、`tag`。
-- PixiTV 自行编写了容错的轻量解析器（未引入 SnakeYAML 等新依赖）；只处理 HTTP/SOCKS5，不执行第三方隧道协议，不会启动外部程序。
+- PixiTV 自行编写了容错的轻量解析器（未引入 SnakeYAML 等新依赖）；v1.1.0 只处理 HTTP/SOCKS5；v1.1.1 新增 HTTPS 正向代理（见 §6），仍不执行第三方隧道协议，不会启动外部程序。
+
+## 6. v1.1.1：FanVPN 扩展配置提取记录（本机来源）
+
+- 来源：本机 Edge 浏览器已安装的 FanVPN 扩展 1.6.3，扩展 ID `efcglfachpgebjoeilpbmplfmacjajem`，文件位于 `%LOCALAPPDATA%\Microsoft\Edge\User Data\Default\Extensions\efcglfachpgebjoeilpbmplfmacjajem\1.6.3_0\`。
+- `manifest.json` 权限为 `proxy` + `storage`，背景 Service Worker `background.js`。
+- 配置获取：`background.js` 从 `https://gitlab.com/zhifan999/fq/-/raw/main/config.json`、`https://www.githubip.xyz/config.json`、`https://d23lye95wfkvbk.cloudfront.net/config.json` 三个公开 URL 取回 RSA/AES 加密封装；本机经 v2rayN 代理访问三个地址均返回 200，内容为同一份 1,146 字节 JSON（`key`/`iv`/`data`）。
+- 解密算法（仅记录算法，不在仓库保存密钥）：扩展内置 PKCS#8 RSA 私钥做 RSA-OAEP（SHA-1）解出 AES 密钥，再以 AES-CBC 解密 `data`，JSON 字段为 `version / updated / nodes`。
+- 本机 2026-12-26 19:51 解出：version 71，updated `2026-11-04T23:13:11.447Z`，6 条节点，每条字段 `name / flag / server / port`；无用户名、密码、Cookie 或 Token。
+- 协议：`background.js` 的 `buildProxyConfig` 使用 `chrome.proxy` 的 `fixed_servers`，`singleProxy.scheme = "https"`、host=server、port=port；即节点是 HTTPS 正向代理。不能以 SOCKS5 或明文 HTTP 代理方式使用。
+- 实测（2026-12-26 19:52，curl 直连）：`https://fan.596189.xyz:443`、`https://fan.571589.xyz:443`、`https://us.132031.xyz:443` 代理 `www.google.com/generate_204` 返回 204；其余三条当时连接失败；同一组节点使用明文 `http://` 代理全部失败。
+- 提取脚本与结果放在 PixiTV 仓库之外的工作区目录 `_fanvpn_extracted`（`extract.js`、`fanvpn-config.json`、`README-提取说明.txt`）；没有把任何私钥、加密封装或节点列表复制进 PixiTV 仓库或 GitHub。该目录由用户个人使用，公开分享前请自行判断是否合规。
+- PixiTV 仅从 `nodes` 字段格式推导兼容的 HTTPS 列表导入（带 flag 无 type 的条目），不负责提取或更新 FanVPN 配置；FanVPN 的节点可用性属于第三方。

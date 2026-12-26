@@ -23,10 +23,12 @@ data class ProxyImportResult(
 /**
  * 导入本机代理配置文件，支持：
  * 1. PixiTV / 通用 JSON：{ "proxies": [{ "type": "socks5", "host": "...", "port": 10808 }] }
- * 2. Clash / Mihomo YAML 的 proxies 列表（仅 HTTP / SOCKS5 节点）
+ * 2. Clash / Mihomo YAML 的 proxies 列表（HTTP / HTTPS / SOCKS5 节点）
  * 3. 纯文本：每行一个 socks5://host:port、http://host:port、host:port；可带 "| 名称" 或 "# 名称"
+ * 4. FanVPN 解密后的 { version, updated, nodes:[{name,flag,server,port}] } 自动识别为 HTTPS 代理
  *
- * PixiTV 只有 HTTP 正向代理 / SOCKS5 客户端，不能运行 VMess、VLESS、Trojan、Shadowsocks 等隧道协议；
+ * PixiTV 支持 HTTP / HTTPS 正向代理与 SOCKS5 客户端（HTTPS 代理经进程内本地 TLS 隧道桥接），
+ * 不能运行 VMess、VLESS、Trojan、Shadowsocks 等隧道协议；
  * 这些节点会被跳过并给出提示，用户可在 v2rayNG / Clash 等应用中运行它们，再把本地 HTTP/SOCKS 端口导入 PixiTV。
  */
 object ProxyConfigParser {
@@ -71,7 +73,7 @@ object ProxyConfigParser {
                 "文件包含 ${unsupported.joinToString("、")} 节点，但 PixiTV 不内置这些隧道协议。" +
                     "请先在 v2rayNG、v2vpn 或 Clash 中导入并启动 VPN，再把代理应用的本地 HTTP / SOCKS 端口导入 PixiTV。"
             } else {
-                "未找到可用的 HTTP / SOCKS5 线路。请检查文件内容是否包含 host、port、type 等字段。"
+                "未找到可用的 HTTP / HTTPS / SOCKS5 线路。请检查文件内容是否包含 host、port、type 等字段。"
             }
             throw ProxyImportException(hint)
         }
@@ -188,6 +190,12 @@ object ProxyConfigParser {
             return
         }
         if (typeRaw.isNullOrBlank()) {
+            // FanVPN 扩展导出的 encrypted config 解密后为 { version, updated, nodes:[{name,flag,server,port}] }，
+            // 没有 type 字段；其代理是 HTTPS 正向代理（TLS 到代理服务器），可据此安全地识别。
+            if (item.hasAny("flag") && !host.isNullOrBlank() && port != null && port in 1..65535) {
+                output += ProxyEndpoint(ProxyKind.HTTPS, host.trim(), port, name)
+                return
+            }
             if (item.hasAny("id", "alterId", "network", "servername", "flow")) {
                 unsupported += "vmess/vless"
             } else if (!item.hasAny("protocol") && item.hasAny("address", "server")) {
@@ -195,7 +203,8 @@ object ProxyConfigParser {
             }
             return
         }
-        val kind = kindFor(typeRaw)
+        var kind = kindFor(typeRaw)
+        if (kind == ProxyKind.HTTP && item.firstBool("tls")) kind = ProxyKind.HTTPS
         if (kind == null) {
             val protocol = typeRaw.trim().lowercase()
             if (protocol !in setOf("direct", "freedom", "block", "blackhole", "dns", "selector", "urltest")) {
@@ -277,9 +286,10 @@ object ProxyConfigParser {
             if (type !in setOf("direct", "reject", "proxy", "dns")) unsupported += type
             return
         }
-        if (kind == ProxyKind.HTTP && entry["tls"].equals("true", ignoreCase = true)) {
-            warnings += "已跳过需要 TLS 连接代理本身的线路${if (name.isBlank()) "" else "「$name」"}"
-            return
+        val effectiveKind = if (kind == ProxyKind.HTTP && entry["tls"].equals("true", ignoreCase = true)) {
+            ProxyKind.HTTPS
+        } else {
+            kind
         }
         val credentials = listOf("username", "password", "user", "pass", "passwd", "auth")
             .any { !entry[it].isNullOrBlank() }
@@ -293,7 +303,7 @@ object ProxyConfigParser {
             warnings += "已跳过字段不完整的线路${if (name.isBlank()) "" else "「$name」"}"
             return
         }
-        output += ProxyEndpoint(kind, host, port, name)
+        output += ProxyEndpoint(effectiveKind, host, port, name)
     }
 
     private fun parseInlineYamlMap(text: String): MutableMap<String, String>? {
@@ -364,12 +374,17 @@ object ProxyConfigParser {
 
     private fun kindFor(type: String): ProxyKind? = when (type.trim().lowercase()) {
         "socks", "socks5", "socks5h" -> ProxyKind.SOCKS5
-        "http", "https" -> ProxyKind.HTTP
+        "http" -> ProxyKind.HTTP
+        "https" -> ProxyKind.HTTPS
         else -> null
     }
 
     private fun RouteSpec.toEndpoint(name: String): ProxyEndpoint = ProxyEndpoint(
-        kind = if (type == RouteType.SOCKS) ProxyKind.SOCKS5 else ProxyKind.HTTP,
+        kind = when (type) {
+            RouteType.SOCKS -> ProxyKind.SOCKS5
+            RouteType.HTTP -> ProxyKind.HTTP
+            else -> ProxyKind.HTTPS
+        },
         host = host,
         port = port,
         name = name.take(40),
@@ -399,5 +414,17 @@ object ProxyConfigParser {
     private fun JsonObject.hasAny(vararg keys: String): Boolean = keys.any { key ->
         val value = this[key]
         value != null && value !is JsonNull
+    }
+
+    private fun JsonObject.firstBool(vararg keys: String): Boolean {
+        keys.forEach { key ->
+            val value = this[key]
+            if (value is JsonPrimitive && value !is JsonNull) {
+                val text = value.contentOrNull?.trim()?.lowercase()
+                if (text == "true") return true
+                if (text == "false") return false
+            }
+        }
+        return false
     }
 }

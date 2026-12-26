@@ -131,4 +131,30 @@ LIVE OK ranking=50 search=60 pages=1 image=57834 route=官方网页 · 本机 SO
 - [x] `apksigner verify --verbose --print-certs`：v2/v3 通过；证书仍为 PixiTV Release（RSA 4096，SHA-256 `5E:11:F5:C8:F0:C9:61:F9:BD:B9:CB:F0:34:17:EA:EA:37:E8:F4:F4:DE:05:D4:DA:D0:15:42:C1:6F:CA:59:88`）
 - [x] `zipalign -c 4` 通过
 - [x] 源码归档排除 `.jks` / `keystore.properties` / `local.properties` / `build` / 缓存 / APK
-- [x] v1.1.0 **尚未安装到电视**（用户明确要求等其下指令后再安装测试）；当前电视上仍是 v1.0.0。覆盖安装 v1.1.0 可在用户授权后直接保留数据的升级（versionCode 2、同一签名）。
+- [x] v1.1.0 完成时按用户要求**未安装到电视**；后续 v1.1.1 交付时用户已下指令“现在更新”，电视已升级到 v1.1.1（见 §8）。
+
+## 8. v1.1.1：HTTPS 代理 / FanVPN 配置 / 真机更新（2026-12-26 20:00–20:28）
+
+### 功能与测试
+
+- 新增 `ProxyKind.HTTPS`、`RouteType.HTTPS_PROXY` 与 `HttpsProxyBridge`（仅绑定 127.0.0.1 的进程内 TLS-CONNECT 桥）。`ProxyConfigParser` 识别 `https://`、JSON `type: https` / `http + tls: true`、Clash `type: https` / `http + tls: true`，以及 FanVPN 解密配置的 `nodes[]`（带 `flag` 无 `type` 时推断为 HTTPS）。
+- 先从本机 Edge 已安装 FanVPN 1.6.3 的 `background.js` 得到配置 URL 与解密流程；用该扩展内嵌的 RSA 私钥经 RSA-OAEP(SHA-1) + AES-CBC 在本机解出 `{version:71, updated:2026-11-04T23:13:11.447Z, nodes:6}` 并保存到仓库外 `DS web/_fanvpn_extracted/fanvpn-config.json`。提取脚本、节点结果和说明保存在该目录（不在 GitHub 仓库与源码归档内）。
+- 六条节点为 HTTPS 正向代理；未提供任何账号密码字段。2026-12-26 19:52 用 curl 直连以 `https://` 代理测试：`fan.596189.xyz:443`（美国洛杉矶）、`fan.571589.xyz:443`（日本）、`us.132031.xyz:443`（美国解锁）对 `www.google.com/generate_204` 返回 204；其余三条连接失败。同一组节点用明文 `http://` 代理全部失败。节点状态可能随时间变化。
+- 测试命令（P: 映射）：`PIXITV_LIVE_TEST=1 PIXITV_LIVE_HTTPS_PROXY=fan.596189.xyz:443 P:\gradlew.bat --no-daemon --offline --console=plain :app:testDebugUnitTest`，结果 `BUILD SUCCESSFUL in 21m 13s`，**28 项通过**，1 项 Robolectric 流程用例在本轮按设计跳过。
+  - `PixivParserTest` 7、`HibiParserTest` 4、`ProxyConfigParserTest` 7（新增 FanVPN nodes JSON 测试）、`NetworkRouterTest` 4、`LibraryStoreTest` 3、`LivePixivIntegrationTest` 3（新增 HTTPS 本地 TLS 隧道用例，总耗时 62.287s）。
+  - Live 输出：
+    ```
+    LIVE MIRROR OK hibiRanking=30 hibiSearch=30 pages=1 mirrorImage=57834 report=HibiAPI 镜像 · 直连 autoWorks=30
+    LIVE HTTPS OK node=fan.596189.xyz:443 works=30 bytes=96203 route=导入 「FanVPN live」HTTPS · fan.596189.xyz:443
+    LIVE OK ranking=50 search=60 pages=1 image=57834 route=官方网页 · 本机 SOCKS5 · 127.0.0.1:10808
+    ```
+  - 说明：HTTPS 用例的 `works=30` 是通过 FanVPN HTTPS 代理经 `HttpsProxyBridge` 读取 HibiAPI 排行的结果（96,203B），证明隧道与证书校验工作正常。
+- `assembleRelease`（v1.1.1）：`BUILD SUCCESSFUL in 9m 14s`；APK 3,263,158 字节；`aapt`：versionCode=3 / versionName=1.1.1；`apksigner`：v2/v3 通过，签名者仍 `CN=PixiTV Release`（RSA 4096，SHA-256 `5E:11:F5:C8:F0:C9:61:F9:BD:B9:CB:F0:34:17:EA:EA:37:E8:F4:F4:DE:05:D4:DA:D0:15:42:C1:6F:CA:59:88`）。最终打包后的 APK 哈希、源码 zip 哈希见 `dist/SHA256SUMS.txt` 与 `docs/verification/test-summary.txt`。
+
+### 真机更新（用户指令“现在更新”）
+
+- 2026-12-26 20:27:23 通过 `adb connect 192.168.10.5:5555` 与 `adb install -r app-release.apk` 覆盖安装成功，返回 `Success`；电视型号仍为 `Toshiba_TV`，Android 11（SDK 30），1920×1080。
+- `dumpsys package com.pixitv.tv`：`versionCode=3`、`versionName=1.1.1`；`firstInstallTime=2026-12-26 18:15:16` 保持 v1.0.0 首次安装时间，`lastUpdateTime=2026-12-26 20:27:23`，说明同签名原地升级成功，收藏 / 历史数据保留。
+- `am start -W -n com.pixitv.tv/.MainActivity` 冷启动成功，TotalTime 1188ms；`mResumedActivity` 为 `com.pixitv.tv/.MainActivity`；近期 logcat 无 FATAL EXCEPTION / ANR。
+- 真机截图：`docs/screenshots/tv-v1.1.1.png`（1920×1080，自电视截取）；显示 v1.1.1 设置页，含“导入代理配置文件”“Pixiv 数据源”“Pixiv 图片镜像源”等新选项与 v1.1.1 侧栏版本号，焦点保留在“Pixiv 数据源”。截图前未向电视注入额外方向键，仅执行了重启应用与截图。
+- 真机未覆盖：通过电视文件选择器实际选择并导入文件（电视无鼠标 / 键盘时 SAF 界面操作待用户试用）、导入 FanVPN 节点后在电视上的实际连通性、Pixiv 内容实际加载；这些仍以电脑侧测试与用户后续操作为准。HTTPS 隧道（含 FanVPN 节点）只在电脑 JVM 中完成了真实网络验证，未在电视上直接发起此连接的测试。

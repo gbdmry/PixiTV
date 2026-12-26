@@ -1,29 +1,32 @@
-PixiTV v1.1.0 final verification summary (2026-12-26, Asia/Shanghai)
+PixiTV v1.1.1 final verification summary (2026-12-26, Asia/Shanghai)
 
-Joint build + test task:
-  P:\gradlew.bat --no-daemon --offline --console=plain --continue :app:assembleRelease :app:testDebugUnitTest
-  PIXITV_LIVE_TEST=1, PIXITV_SCREENSHOT unset
-  Result: BUILD SUCCESSFUL in 27m 35s
-  26 tests passed, 1 opt-in Robolectric test skipped in this joint run.
+Test run: PIXITV_LIVE_TEST=1 PIXITV_LIVE_HTTPS_PROXY=fan.596189.xyz:443
+Command: P:\gradlew.bat --no-daemon --offline --console=plain :app:testDebugUnitTest (via ASCII P: drive mapping)
+Result: BUILD SUCCESSFUL in 21m 13s; 28 tests passed, 1 opt-in Robolectric test skipped.
 
-By test class (joint run):
-  HibiParserTest            4 tests  failures=0 skipped=0
-  LibraryStoreTest          3 tests  failures=0 skipped=0
-  LivePixivIntegrationTest  2 tests  failures=0 skipped=0  time=128.488s
-  NetworkRouterTest         4 tests  failures=0 skipped=0
-  PixivParserTest           7 tests  failures=0 skipped=0
-  ProxyConfigParserTest     6 tests  failures=0 skipped=0
-  MainActivityRenderTest    1 test   skipped=1 (run separately with PIXITV_SCREENSHOT=1)
+TEST-com.pixitv.tv.HibiParserTest.xml: tests=4 failures=0 skipped=0 time=3.551s
+TEST-com.pixitv.tv.LibraryStoreTest.xml: tests=3 failures=0 skipped=0 time=0.448s
+TEST-com.pixitv.tv.LivePixivIntegrationTest.xml: tests=3 failures=0 skipped=0 time=62.287s
+TEST-com.pixitv.tv.MainActivityRenderTest.xml: tests=1 failures=0 skipped=1 time=45.706s
+TEST-com.pixitv.tv.network.NetworkRouterTest.xml: tests=4 failures=0 skipped=0 time=0.004s
+TEST-com.pixitv.tv.PixivParserTest.xml: tests=7 failures=0 skipped=0 time=0.794s
+TEST-com.pixitv.tv.ProxyConfigParserTest.xml: tests=7 failures=0 skipped=0 time=0.067s
 
-Live network test output (system-out from joint run):
+Live network output (system-out):
   LIVE MIRROR OK hibiRanking=30 hibiSearch=30 pages=1 mirrorImage=57834 report=HibiAPI 镜像 · 直连 autoWorks=30
+  LIVE HTTPS OK node=fan.596189.xyz:443 works=30 bytes=96203 route=导入 「FanVPN live」HTTPS · fan.596189.xyz:443
   LIVE OK ranking=50 search=60 pages=1 image=57834 route=官方网页 · 本机 SOCKS5 · 127.0.0.1:10808
 
-Separate Robolectric real-Activity visual flow:
-  Command: PIXITV_SCREENSHOT=1 PIXITV_TEST_PROXY=127.0.0.1:10808 :app:testDebugUnitTest --tests com.pixitv.tv.MainActivityRenderTest
-  Result: BUILD SUCCESSFUL in 4m 45s
-  fullTvFlowScreenshots: tests=1 failures=0 skipped=0 time=157.198s
-  See docs/verification/render-test-result.xml and 12 Robolectric screenshots in docs/screenshots/.
-  docs/screenshots/tv-real-device.png is from the earlier v1.0.0 physical TV install, not v1.1.0.
+Build: P:\gradlew.bat --no-daemon --offline --console=plain :app:assembleRelease -> BUILD SUCCESSFUL in 9m 14s
+APK metadata: com.pixitv.tv versionCode=3 versionName=1.1.1, signer CN=PixiTV Release, RSA 4096, SHA-256 5e11f5c8f0c961f9bdb9cbf03417eaea37e8f4f4de05d4dad01542c16fca5988, v2/v3 signatures, zipalign OK
 
-v1.1.0 was NOT installed or launched on the user's TV: the user requested that TV installation/testing wait until they give the instruction.
+Robolectric visual flow (v1.1.0 code, same UI + old version label; copied XML at docs/verification/render-test-result.xml):
+  fullTvFlowScreenshots passed: tests=1 failures=0 skipped=0 time=157.198s; 12 screenshots in docs/screenshots/*-live.png.
+  v1.1.1 did not change layouts besides option descriptions; MainActivityRenderTest was skipped in the final v1.1.1 test run.
+
+Physical TV update (user instruction "现在更新" at ~20:26):
+  192.168.10.5:5555, Toshiba_TV Android 11 (SDK 30), 1920x1080
+  adb install -r app-release.apk -> Success at 2026-12-26 20:27:23; versionCode=3 versionName=1.1.1
+  firstInstallTime stayed 2026-12-26 18:15:16 (upgrade in place, local data kept); cold launch TotalTime 1188ms; no FATAL EXCEPTION in recent logcat
+  docs/screenshots/tv-v1.1.1.png captured from the TV: settings page shows v1.1.1 and new proxy import/data source/image source rows.
+  Not verified on the TV: importing a proxy file through the TV file picker, FanVPN node connection on TV, Pixiv content loading on TV.

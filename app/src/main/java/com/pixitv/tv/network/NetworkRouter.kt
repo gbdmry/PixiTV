@@ -20,7 +20,7 @@ import okhttp3.ConnectionPool
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
-enum class RouteType { DIRECT, SOCKS, HTTP }
+enum class RouteType { DIRECT, SOCKS, HTTP, HTTPS_PROXY }
 
 data class RouteSpec(
     val type: RouteType,
@@ -117,7 +117,23 @@ class NetworkRouter(private val settingsProvider: () -> AppSettings) {
                         contentType = result.second,
                     )
                 } catch (failure: HttpFailure) {
-                    lastFailure = httpFailure(failure.code)
+                    val bridgeFailure = route.type == RouteType.HTTPS_PROXY && failure.code in 502..504
+                    lastFailure = if (bridgeFailure) {
+                        PixivException(
+                            if (failure.code == 504) PixivErrorKind.TIMEOUT else PixivErrorKind.NETWORK,
+                            "HTTPS proxy tunnel failed",
+                            httpCode = failure.code,
+                        )
+                    } else {
+                        httpFailure(failure.code)
+                    }
+                    if (bridgeFailure) {
+                        // 502/503: TLS handshake / CONNECT was dropped quickly — retry the same proxy.
+                        // 504: upstream connect/handshake timed out — move on to the next candidate.
+                        if (failure.code == 504 || attempt == attempts) break
+                        sleepQuietly(120L * attempt)
+                        continue
+                    }
                     // 404/400 等确定性错误换线路也没用；403/429 则可以尝试备用线路。
                     if (failure.code !in setOf(403, 408, 429)) throw lastFailure
                     break
@@ -183,6 +199,11 @@ class NetworkRouter(private val settingsProvider: () -> AppSettings) {
             RouteType.HTTP -> builder.proxy(
                 Proxy(Proxy.Type.HTTP, InetSocketAddress.createUnresolved(route.host, route.port)),
             )
+            RouteType.HTTPS_PROXY -> {
+                val localPort = HttpsProxyBridge.localPort(route.host, route.port)
+                builder.proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress(LOCAL_HOST, localPort)))
+                builder.readTimeout(20, TimeUnit.SECONDS)
+            }
         }
         return builder.build()
     }
@@ -245,24 +266,41 @@ class NetworkRouter(private val settingsProvider: () -> AppSettings) {
             val scheme = uri.scheme?.lowercase() ?: return null
             val type = when (scheme) {
                 "socks", "socks5", "socks5h" -> RouteType.SOCKS
-                "http", "https" -> RouteType.HTTP
+                "http" -> RouteType.HTTP
+                "https" -> RouteType.HTTPS_PROXY
                 else -> return null
             }
             val host = uri.host?.takeIf { it.isNotBlank() } ?: return null
-            val defaultPort = if (type == RouteType.SOCKS) LOCAL_PORT else 7890
+            val defaultPort = when (type) {
+                RouteType.SOCKS -> LOCAL_PORT
+                RouteType.HTTPS_PROXY -> 443
+                else -> 7890
+            }
             val port = if (uri.port == -1) defaultPort else uri.port
             if (port !in 1..65535) return null
             if (!uri.rawPath.isNullOrBlank() && uri.rawPath != "/") return null
             if (!uri.rawQuery.isNullOrBlank() || !uri.rawFragment.isNullOrBlank()) return null
-            val schemeLabel = if (type == RouteType.SOCKS) "SOCKS5" else "HTTP"
+            val schemeLabel = when (type) {
+                RouteType.SOCKS -> "SOCKS5"
+                RouteType.HTTPS_PROXY -> "HTTPS"
+                else -> "HTTP"
+            }
             return RouteSpec(type, host, port, "自定义 $schemeLabel · $host:$port")
         }
     }
 }
 
 private fun ProxyEndpoint.toRouteSpec(): RouteSpec {
-    val type = if (kind == ProxyKind.SOCKS5) RouteType.SOCKS else RouteType.HTTP
-    val scheme = if (kind == ProxyKind.SOCKS5) "SOCKS5" else "HTTP"
+    val type = when (kind) {
+        ProxyKind.SOCKS5 -> RouteType.SOCKS
+        ProxyKind.HTTP -> RouteType.HTTP
+        ProxyKind.HTTPS -> RouteType.HTTPS_PROXY
+    }
+    val scheme = when (kind) {
+        ProxyKind.SOCKS5 -> "SOCKS5"
+        ProxyKind.HTTP -> "HTTP"
+        ProxyKind.HTTPS -> "HTTPS"
+    }
     val displayName = name.takeIf { it.isNotBlank() }?.let { "「$it」" }.orEmpty()
     return RouteSpec(type, host, port, "导入 $displayName$scheme · $host:$port")
 }

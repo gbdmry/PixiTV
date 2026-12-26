@@ -2,8 +2,11 @@ package com.pixitv.tv
 
 import com.pixitv.tv.data.AppSettings
 import com.pixitv.tv.data.ApiSourceMode
+import com.pixitv.tv.data.HibiParser
 import com.pixitv.tv.data.ImageSourceMode
 import com.pixitv.tv.data.PixivApi
+import com.pixitv.tv.data.ProxyEndpoint
+import com.pixitv.tv.data.ProxyKind
 import com.pixitv.tv.data.ProxyMode
 import com.pixitv.tv.data.RankingMode
 import com.pixitv.tv.data.ResponseCache
@@ -67,6 +70,36 @@ class LivePixivIntegrationTest {
                     "pages=${pages.value.size} image=${image.bytes.size} route=${report.route}",
             )
             temp.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `imported HTTPS proxy works through the loopback TLS tunnel`() {
+        runBlocking {
+            assumeTrue(System.getenv("PIXITV_LIVE_TEST") == "1")
+            val endpoint = System.getenv("PIXITV_LIVE_HTTPS_PROXY").orEmpty().trim()
+            assumeTrue("Set PIXITV_LIVE_HTTPS_PROXY=host:port to run", endpoint.isNotBlank())
+            val separator = endpoint.lastIndexOf(':')
+            val host = endpoint.substring(0, separator)
+            val port = endpoint.substring(separator + 1).toInt()
+            val settings = AppSettings(
+                proxyMode = ProxyMode.IMPORTED,
+                importedProxies = listOf(ProxyEndpoint(ProxyKind.HTTPS, host, port, "FanVPN live")),
+                apiSourceMode = ApiSourceMode.HIBIAPI,
+            )
+            val router = NetworkRouter { settings }
+            val result = eventually {
+                router.getText(
+                    "https://hibiapi.getloli.com/api/pixiv/rank?mode=day&page=1&size=${HibiParser.PAGE_SIZE}",
+                    referer = "https://hibiapi.getloli.com/",
+                )
+            }
+            val page = HibiParser.parseRanking(result.text(), RankingMode.DAILY, 1)
+            assertTrue(page.works.size >= 10)
+            assertTrue(result.route.contains("HTTPS"))
+            System.out.println(
+                "LIVE HTTPS OK node=$host:$port works=${page.works.size} bytes=${result.bytes.size} route=${result.route}",
+            )
         }
     }
 

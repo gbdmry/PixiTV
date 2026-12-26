@@ -11,12 +11,12 @@ enum class ProxyMode(val label: String, val description: String) {
     AUTO("智能", "发现本机 10808 端口就优先使用，否则直连"),
     DIRECT("直连", "不使用应用内代理；系统 VPN 仍会生效"),
     LOCAL("本机 10808", "连接 v2rayNG / v2rayN 的本地 SOCKS 端口"),
-    CUSTOM("自定义", "手动填写 HTTP 或 SOCKS5 代理地址"),
-    IMPORTED("导入配置", "使用导入文件中的 HTTP / SOCKS5 线路，按顺序尝试"),
+    CUSTOM("自定义", "手动填写 HTTP / HTTPS 或 SOCKS5 代理地址"),
+    IMPORTED("导入配置", "使用导入文件中的 HTTP / HTTPS / SOCKS5 线路，按顺序尝试"),
 }
 
 @Serializable
-enum class ProxyKind { SOCKS5, HTTP }
+enum class ProxyKind { SOCKS5, HTTP, HTTPS }
 
 @Serializable
 data class ProxyEndpoint(

@@ -25,6 +25,11 @@ class NetworkRouterTest {
         assertEquals(RouteType.HTTP, http?.type)
         assertEquals(7890, http?.port)
 
+        val https = NetworkRouter.parseProxySpec("https://fan.example.test:443")
+        assertEquals(RouteType.HTTPS_PROXY, https?.type)
+        assertEquals(443, https?.port)
+        assertEquals(443, NetworkRouter.parseProxySpec("https://fan.example.test")?.port)
+
         assertEquals(10808, NetworkRouter.parseProxySpec("socks5h://tv-box")?.port)
         assertEquals(7890, NetworkRouter.parseProxySpec("http://tv-box")?.port)
     }
@@ -47,10 +52,11 @@ class NetworkRouterTest {
             importedProxies = listOf(
                 ProxyEndpoint(ProxyKind.SOCKS5, "10.0.0.1", 10808, "HK"),
                 ProxyEndpoint(ProxyKind.HTTP, "10.0.0.2", 7890, "Office"),
+                ProxyEndpoint(ProxyKind.HTTPS, "fan.example.test", 443, "FanVPN US"),
             ),
         )
         val routes = NetworkRouter { settings }.routesFor(settings)
-        assertEquals(2, routes.size)
+        assertEquals(3, routes.size)
         assertEquals(RouteType.SOCKS, routes[0].type)
         assertEquals("10.0.0.1", routes[0].host)
         assertEquals(10808, routes[0].port)
@@ -58,6 +64,9 @@ class NetworkRouterTest {
         assertEquals(RouteType.HTTP, routes[1].type)
         assertEquals(7890, routes[1].port)
         assertTrue(routes[1].label.contains("Office"))
+        assertEquals(RouteType.HTTPS_PROXY, routes[2].type)
+        assertEquals(443, routes[2].port)
+        assertTrue(routes[2].label.contains("HTTPS"))
     }
 
     @Test

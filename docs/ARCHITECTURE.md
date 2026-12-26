@@ -173,3 +173,37 @@ ArtworkImageLoader ──> NetworkRouter.getImage(url)（Referer + 代理 + 重�
 
 - 新纯 JVM 测试：`HibiParserTest`（排行 / 搜索 / 详情与分页 / 坏 JSON）、`ProxyConfigParserTest`（文本 / JSON+V2Ray outbound / Clash 块与内联 / 凭据与 TLS 跳过 / 仅不支持协议 / 去重上限 / 图片镜像顺序）、`NetworkRouterTest`（IMPORTED 顺序、类型、空配置错误）。
 - Live 联调新增第二用例：无代理直连 HibiAPI 排行 / 搜索 / 详情 / 分页 / 诊断与 `i.pixiv.re` 图片镜像，并验证 AUTO 在官方直连失败时能回退到 HibiAPI。旧用例继续通过本机 v2rayN 代理验证官方接口。
+
+## 11. v1.1.1 增补：HTTPS 正向代理与 FanVPN 配置
+
+### 为什么需要单独的隧道桥
+
+OkHttp 的 `Proxy.Type.HTTP` 只向代理发送明文 HTTP CONNECT；而 FanVPN 这类浏览器扩展使用 `chrome.proxy` 的 `fixed_servers`，其 `singleProxy.scheme = "https"`，即客户端先与代理服务器做 TLS 握手，再在该 TLS 连接内发送 `CONNECT host:port`。普通 `https://` 目标 URL 并不会让 OkHttp 给代理连接加 TLS，因此需要额外处理。
+
+### HttpsProxyBridge
+
+- `ProxyKind` 增加 `HTTPS`；`RouteType` 增加 `HTTPS_PROXY`。`NetworkRouter.parseProxySpec` 将 `https://host[:port]` 解析为 `HTTPS_PROXY`（默认端口 443）；`ProxyEndpoint.toRouteSpec` 映射 SOCKS5→SOCKS、HTTP→HTTP、HTTPS→HTTPS_PROXY。
+- `HttpsProxyBridge` 是 JVM 进程内单例：对每个 `(upstreamHost, upstreamPort)` 在 `127.0.0.1:0` 上启动一个 `ServerSocket`，只接受本机连接；`NetworkRouter.buildClient(HTTPS_PROXY)` 让 OkHttp 连到这个本地明文 HTTP 代理。
+- 每个本地连接由独立 daemon 线程处理：
+  1. 读取 OkHttp 发来的 `CONNECT target:443 HTTP/1.1` 及请求头（当前应用均为 HTTPS 目标）；
+  2. `SSLSocketFactory.getDefault()` 建立到上游代理的 SSLSocket（connect timeout 4s，SO timeout 5s），设置 `endpointIdentificationAlgorithm = "HTTPS"` 与 `SNIHostName(upstreamHost)`，执行 TLS 握手并验证证书；
+  3. 把原始 CONNECT 请求发到 TLS 流，读取上游响应头并原样转发给 OkHttp；非 2xx 则关闭，只有 200 才进入数据转发；
+  4. 两条 daemon 线程在客户端 socket 与上游 TLS socket 间双向复制字节；任一侧关闭即关闭两侧。
+- 失败映射：连接 / 握手超时在 CONNECT 响应前尽量返回 `504 Gateway Timeout`，其它握手 / 上游异常返回 `502 Bad Gateway`。`NetworkRouter.fetch` 对 `HTTPS_PROXY` 的 502/503 按瞬时失败重试（10 次，120ms×attempt 退避），504 立即换到下一条候选；OkHttp 对此类线路的 readTimeout 提高到 20s，以容纳上游连接 + 握手 + CONNECT 响应的总耗时。
+- 仅监听 127.0.0.1，不开放局域网、不修改系统代理、不需要 VpnService 或 Root；不读取或存储代理账号密码。
+- `HttpsProxyBridge` 随应用进程存活；当前不主动回收已启动的桥（数量等于本次会话用到的 HTTPS 端点数量，最多来自导入配置的 8 个）。每个桥的线程均为 daemon，不阻止进程退出。
+
+### FanVPN 配置与解析
+
+- 本机 Edge 扩展 FanVPN 1.6.3 的 `background.js` 从 GitLab / githubip / CloudFront 三个地址下载 `config.json` 封装（`{key,iv,data}`），用扩展内置 RSA 私钥（RSA-OAEP SHA-1）解出 AES 密钥，再 AES-CBC 解密出 `{version, updated, nodes:[{name, flag, server, port}]}`。本机实际提取结果为 version 71、updated 2026-11-04、6 条节点。
+- 扩展的 `singleProxy` 是 `{scheme:'https', host, port}`，无认证字段。由此确认 FanVPN 节点为 HTTPS 正向代理，不是 SOCKS5/普通 HTTP。
+- `ProxyConfigParser.parseJsonObjectEndpoint`：当条目没有 `type`/`protocol` 但含 `flag` 且 host、port 有效时，识别为 `ProxyKind.HTTPS`。这使解密后的 FanVPN 配置 JSON 可以直接由「导入代理配置文件」读取。
+- Clash YAML：`type: http` 且 `tls: true` 转为 `HTTPS`，`type: https` 亦为 `HTTPS`；JSON `type: https` / `protocol: https` 同样。纯文本 `https://` 经 `NetworkRouter.parseProxySpec` 变为 `HTTPS_PROXY`，`RouteSpec.toEndpoint` 映射为 `HTTPS`。
+- 需要代理认证的线路仍被跳过；VMess 等隧道协议仍不支持，提示用户用外部 VPN 应用。
+
+### 实际验证
+
+- 单元测试覆盖：FanVPN 风格 JSON 转为 HTTPS 代理；Clash `tls: true` 映射为 HTTPS；NetworkRouter `https://` 解析与 IMPORTED 顺序。实际提取的 6 条节点结构相同；Live 测试取其中当时可用的 `fan.596189.xyz:443` 节点经环境变量传入验证。
+- 本机用 curl 以 `https://server:443` 代理方式直连测试 FanVPN 六个节点：`fan.596189.xyz`（美国洛杉矶）、`fan.571589.xyz`（日本）、`us.132031.xyz`（美国解锁）当时返回 204；其余三个连接失败。以普通明文 `http://` 代理访问六个节点全部失败，验证了 HTTPS 正向代理是必需协议。
+- Live 测试设置 `PIXITV_LIVE_HTTPS_PROXY=fan.596189.xyz:443` 后：`NetworkRouter`（IMPORTED，单条 HTTPS 代理）经 `HttpsProxyBridge` 访问 `https://hibiapi.getloli.com/api/pixiv/rank?...`，30 条排行成功读取（96,203 字节）；输出 `LIVE HTTPS OK node=fan.596189.xyz:443 works=30 bytes=96203 route=导入 「FanVPN live」HTTPS · fan.596189.xyz:443`。
+- 提取结果位于项目外 `DS web/_fanvpn_extracted/`（`fanvpn-config.json`、`README-提取说明.txt`、`extract.js`）；没有复制进 GitHub 仓库，也未在源码归档中。

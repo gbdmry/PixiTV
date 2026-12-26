@@ -1,0 +1,18 @@
+{
+  "version": 71,
+  "updated": "2026-11-04T23:13:11.447Z",
+  "nodes": [
+    {
+      "name": "示例美国节点",
+      "flag": "US",
+      "server": "fan.example.test",
+      "port": 443
+    },
+    {
+      "name": "示例日本节点",
+      "flag": "JP",
+      "server": "jp.example.test",
+      "port": 443
+    }
+  ]
+}

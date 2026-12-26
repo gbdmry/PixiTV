@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.1 — 2026-12-26
+
+- **HTTPS 正向代理支持**：新增 `ProxyKind.HTTPS` 与进程内 `HttpsProxyBridge`（仅绑定 127.0.0.1 的临时 TLS 隧道，使用系统 TLS 校验上游证书并转发 HTTP CONNECT）。`https://host:port`、JSON `type: https` / `http + tls: true`、Clash `type: https` 或 `type: http + tls: true` 均可使用。
+- **FanVPN 配置兼容**：从本机 Edge FanVPN 1.6.3 扩展中提取其加密配置（6 条 HTTPS 代理节点，配置版本 71）；`ProxyConfigParser` 自动识别带 `flag` 的 `nodes[]` JSON 为 HTTPS 线路，提取出的 `fanvpn-config.json` 可直接通过 PixiTV「导入代理配置文件」导入（v1.1.1 起）。提取结果保留在仓库外的工作区 `_fanvpn_extracted` 目录，不进入 GitHub。
+- 自定义代理输入现在也接受 `https://host:port`；导入预览会标出 HTTPS 线路；设置页提示文案同步更新。
+- 新增 HTTPS 隧道真实联调用例：经 FanVPN 节点（`fan.596189.xyz:443`）读取 HibiAPI 排行 30 条成功，`LIVE HTTPS OK ... works=30 route=导入 「FanVPN live」HTTPS`。
+- 版本号提升为 `versionCode 3` / `versionName 1.1.1`，保持同一 PixiTV 发布密钥；v1.0.0 / v1.1.0 正式签名版可直接覆盖升级。
+- 测试：25 项常规单测 + 3 项 Live 联调 = 28 项通过；Robolectric 流程用例需显式开启（见验证记录）。
+
 ## 1.1.0 — 2026-12-26
 
 - **导入代理配置文件**：设置 → 导入代理配置文件；支持纯文本 URI 列表、PixiTV/通用代理 JSON、Clash / Mihomo YAML 的 HTTP / SOCKS5 节点；预览后应用为「导入配置」，最多 8 条按文件顺序回退；对 VMess / VLESS / Trojan / Shadowsocks 等不支持的协议给出明确中文指引。

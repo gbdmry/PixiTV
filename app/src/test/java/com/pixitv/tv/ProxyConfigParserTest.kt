@@ -18,18 +18,21 @@ class ProxyConfigParserTest {
             # home proxies
             HK | socks5://127.0.0.1:10808
             http://192.168.1.2:7890 # Office
+            https://proxy.example.test:443
             vmess://not-supported
             """.trimIndent(),
         )
 
         assertEquals("文本代理列表", result.format)
-        assertEquals(2, result.proxies.size)
+        assertEquals(3, result.proxies.size)
         assertEquals(ProxyKind.SOCKS5, result.proxies[0].kind)
         assertEquals("HK", result.proxies[0].name)
         assertEquals("127.0.0.1", result.proxies[0].host)
         assertEquals(10808, result.proxies[0].port)
         assertEquals(ProxyKind.HTTP, result.proxies[1].kind)
         assertEquals("Office", result.proxies[1].name)
+        assertEquals(ProxyKind.HTTPS, result.proxies[2].kind)
+        assertEquals(443, result.proxies[2].port)
         assertTrue(result.warnings.any { it.contains("vmess") })
     }
 
@@ -89,13 +92,36 @@ class ProxyConfigParserTest {
         val parsed = ProxyConfigParser.parse(yaml)
 
         assertEquals("Clash YAML", parsed.format)
-        assertEquals(2, parsed.proxies.size)
+        assertEquals(3, parsed.proxies.size)
         assertEquals("Local SOCKS", parsed.proxies[0].name)
         assertEquals(ProxyKind.SOCKS5, parsed.proxies[0].kind)
         assertEquals("Home HTTP", parsed.proxies[1].name)
         assertEquals(7890, parsed.proxies[1].port)
+        assertEquals(ProxyKind.HTTPS, parsed.proxies[2].kind)
+        assertEquals("Bad TLS", parsed.proxies[2].name)
         assertTrue(parsed.warnings.any { it.contains("vmess") })
-        assertTrue(parsed.warnings.any { it.contains("TLS") })
+    }
+
+    @Test
+    fun `parses FanVPN decrypted nodes JSON as HTTPS proxies`() {
+        val text = """
+            {
+              "version": 71,
+              "updated": "2026-11-04T23:13:11.447Z",
+              "nodes": [
+                {"name": "美国·01", "flag": "US", "server": "fan.example.test", "port": 443},
+                {"name": "日本", "flag": "JP", "server": "jp.example.test", "port": 8443}
+              ]
+            }
+        """.trimIndent()
+        val parsed = ProxyConfigParser.parse(text)
+        assertEquals("JSON", parsed.format)
+        assertEquals(2, parsed.proxies.size)
+        assertTrue(parsed.proxies.all { it.kind == ProxyKind.HTTPS })
+        assertEquals("美国·01", parsed.proxies[0].name)
+        assertEquals("fan.example.test", parsed.proxies[0].host)
+        assertEquals(443, parsed.proxies[0].port)
+        assertEquals(8443, parsed.proxies[1].port)
     }
 
     @Test
