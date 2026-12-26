@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_home"
+    android:orientation="horizontal">
+
+    <LinearLayout
+        android:id="@+id/sidebar"
+        android:layout_width="92dp"
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_sidebar"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:paddingTop="18dp"
+        android:paddingBottom="12dp">
+
+        <ImageView
+            android:id="@+id/brandMark"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:contentDescription="@string/app_name"
+            android:importantForAccessibility="no"
+            android:src="@drawable/brand_mark" />
+
+        <TextView
+            android:id="@+id/brandWordmark"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:fontFamily="sans-serif-black"
+            android:includeFontPadding="false"
+            android:letterSpacing="0.06"
+            android:text="@string/brand_name"
+            android:textColor="@color/text_primary"
+            android:textSize="11sp" />
+
+        <LinearLayout
+            android:id="@+id/navList"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:orientation="vertical"
+            android:paddingStart="9dp"
+            android:paddingEnd="9dp">
+
+            <LinearLayout android:id="@+id/navHome" style="@style/PixiNavItem">
+                <ImageView style="@style/PixiNavIcon" android:src="@drawable/ic_discover" />
+                <TextView style="@style/PixiNavLabel" android:text="发现" />
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/navRanking" style="@style/PixiNavItem">
+                <ImageView style="@style/PixiNavIcon" android:src="@drawable/ic_ranking" />
+                <TextView style="@style/PixiNavLabel" android:text="排行" />
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/navSearch" style="@style/PixiNavItem">
+                <ImageView style="@style/PixiNavIcon" android:src="@drawable/ic_search" />
+                <TextView style="@style/PixiNavLabel" android:text="搜索" />
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/navFavorites" style="@style/PixiNavItem">
+                <ImageView style="@style/PixiNavIcon" android:src="@drawable/ic_heart" />
+                <TextView style="@style/PixiNavLabel" android:text="收藏" />
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/navHistory" style="@style/PixiNavItem">
+                <ImageView style="@style/PixiNavIcon" android:src="@drawable/ic_history" />
+                <TextView style="@style/PixiNavLabel" android:text="历史" />
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/navSettings" style="@style/PixiNavItem">
+                <ImageView style="@style/PixiNavIcon" android:src="@drawable/ic_settings" />
+                <TextView style="@style/PixiNavLabel" android:text="设置" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <Space
+            android:layout_width="1dp"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+
+        <TextView
+            android:id="@+id/versionLabel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium"
+            android:includeFontPadding="false"
+            android:text="v1.0"
+            android:textColor="#FF56627D"
+            android:textSize="10sp" />
+    </LinearLayout>
+
+    <FrameLayout
+        android:id="@+id/pageHost"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:clipChildren="false"
+        android:clipToPadding="false">
+
+        <include
+            android:id="@+id/homePage"
+            layout="@layout/page_home" />
+
+        <include
+            android:id="@+id/rankingPage"
+            layout="@layout/page_ranking" />
+
+        <include
+            android:id="@+id/searchPage"
+            layout="@layout/page_search" />
+
+        <include
+            android:id="@+id/favoritesPage"
+            layout="@layout/page_library" />
+
+        <include
+            android:id="@+id/historyPage"
+            layout="@layout/page_library" />
+
+        <include
+            android:id="@+id/settingsPage"
+            layout="@layout/page_settings" />
+    </FrameLayout>
+</LinearLayout>

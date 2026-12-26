@@ -1,0 +1,233 @@
+<div align="center">
+  <img src="docs/tv-banner.png" alt="PixiTV — 把喜欢的画，放大到客厅" width="640" />
+  <h1>PixiTV</h1>
+  <p><strong>为 Android TV 与电视盒子打造的第三方 Pixiv 大屏客户端</strong></p>
+  <p>遥控器优先 · 排行榜发现 · 大图鉴赏 1.6× / 2.4× 缩放 · 本地收藏与历史 · 可导入代理配置 · API / 图片镜像</p>
+  <p>
+    <img alt="Android TV 8.0+" src="https://img.shields.io/badge/Android%20TV-8.0%2B-0096FA" />
+    <img alt="version 1.1.0" src="https://img.shields.io/badge/version-1.1.0-0096FA" />
+    <img alt="MIT" src="https://img.shields.io/badge/license-MIT-0096FA" />
+  </p>
+  <p><a href="https://github.com/gbdmry/PixiTV/releases/latest"><strong>下载最新 Release</strong></a> · <a href="https://github.com/gbdmry/PixiTV">GitHub 源码</a></p>
+</div>
+
+> **非官方项目声明**：PixiTV 是独立开发的第三方客户端，与 pixiv 官方没有任何关联，也不代表其立场。项目仅供学习、技术交流与个人电视设备测试，不提供破解、去广告、付费内容绕过、R-18 绕过或账号写入能力。作品、作者名称与相关商标归原作者及权利人所有。
+
+## PixiTV 是什么
+
+PixiTV 把 Pixiv 的插画 / 漫画浏览做成了一张“客厅大屏片单”：左侧是遥控器导航，顶部是当日排行榜冠军的沉浸式 Hero，下面是像 B 站 TV 端一样可以直接左右滑动的作品队列；进入作品后先看大图与作者信息，再全屏鉴赏。
+
+交互参考了 **BBLL / BBLLTV** 的左侧导航、大号焦点与“返回先回导航”的大屏约定，以及 **BT** 的客厅化内容优先布局。没有复用它们的闭源 / 公开二进制或美术素材；界面与品牌为 PixiTV 原创。
+
+> AI 测试声明：代码、文案、品牌素材与测试均由 AI 生成，仅用于 AI 编程与产品能力的测试。它不是供长期使用的软件；请在下载或安装后 24 小时内删除本项目及相关文件。
+
+## 功能
+
+| 模块 | 已实现 |
+| --- | --- |
+| **发现** | 今日热榜第 1 名大图 Hero；今日热门 / 本周人气 / 本月精选 / 新人推荐四行横向 TV 卡片；支持 MENU 刷新与离线缓存标记 |
+| **排行** | 日榜 / 周榜 / 月榜 / 新人榜；5 列竖屏画廊；自动翻页加载更多（`←` 返回筛选标签） |
+| **搜索** | 热门标签一键搜索；遥控器屏幕键盘（英文、数字、常见符号）；手机扫码输入（中文 / 日文）；5 列结果网格与自动翻页 |
+| **作品详情** | 大图预览、标题、作者、发布时间、统计、标签、简介；本地收藏；同作者作品横向片单（官方数据源来自详情响应内嵌摘要） |
+| **全屏鉴赏** | 适合屏幕 / 1.6× / 2.4× 三档缩放；放大后方向键平移；多页作品左右翻页；信息自动隐藏；原图失败自动回退标准高清 |
+| **我的片单** | 收藏、历史全部保存在电视本地；历史记录最后看到的页码；可单独清空 |
+| **代理配置导入** | 从电视文件选择器导入 `.json` / Clash YAML / `.txt` 中的 HTTP、SOCKS5 线路；预览后应用为「导入配置」，最多 8 条按文件顺序回退 |
+| **Pixiv 镜像源** | **数据源**：官方网页接口 + HibiAPI 公共镜像（智能 / 官方 / HibiAPI 镜像）；**图片源**：i.pximg.net 官方 + i.pixiv.re / i.pixiv.nl / i.pixiv.cat 路径镜像，可自动回退或手动优先 |
+| **设置** | 智能 / 直连 / 本机 SOCKS5 10808 / 自定义 / 导入配置；数据源与图片源选择；连通性测试；仅显示全年龄内容；优先加载原图；清除图片缓存；关于 |
+| **网络韧性** | 代理握手抖动时自动重试；线路候选与镜像源回退；官方数据源失败后 3 分钟自动优先 HibiAPI 镜像；JSON 缓存与旧缓存降级；图片内存 LRU + 磁盘缓存 |
+
+### 当前版本明确未做
+
+- **Pixiv 账号登录 / 刷新令牌**：因此也没有账号收藏、关注动态、评论、点赞、关注等写入能力；“收藏 / 历史”明确是**本机片单**。
+- **R-18 内容**：默认只显示全年龄标记作品；即使关闭“仅显示全年龄”，也只展示 Pixiv 匿名网页接口愿意返回的结果，不做任何绕过。
+- **Ugoira 动图播放**：动图与普通作品一样以封面静帧展示（详情里会标注“动图”）。
+- **下载 / 导出 / 幻灯片自动轮播**：当前版本专注浏览与鉴赏。
+- **内置 VPN 或翻墙节点**：PixiTV 只使用系统 VPN 或本机 / 局域网已有 HTTP / SOCKS5 代理，不携带任何节点、订阅或私钥配置；代理配置文件只在本机解析。
+- **运行 VMess / VLESS / Trojan / Shadowsocks 等隧道协议**：这类节点无法被 PixiTV 直接使用；导入器会识别并给出提示，请先在 v2rayNG、v2vpn 或 Clash 等应用中运行它们，再导入代理应用的本地 HTTP / SOCKS5 端口。
+
+## 代理配置文件导入
+
+在电视上打开 **设置 → 导入代理配置文件**，用系统文件选择器选择一个文件。支持三种格式，示例文件见 [examples](examples/)：
+
+| 格式 | 示例 | 说明 |
+| --- | --- | --- |
+| 纯文本 | [proxies.txt](examples/proxies.txt) | 每行 `socks5://host:port`、`socks5h://...`、`http://host:port` 或 `host:port`；支持 `名称 \| 地址` 与 `地址 # 名称`，`#` 开头为注释 |
+| PixiTV / 通用 JSON | [pixitv-proxy.json](examples/pixitv-proxy.json) | `{"proxies":[{"name":"...","type":"socks5","host":"...","port":10808}]}`；也识别常见 `servers` / `endpoints` / `outbounds` 列表 |
+| Clash / Mihomo YAML | [clash-socks5.yaml](examples/clash-socks5.yaml) | 解析 `proxies:` 中 `type: socks5` / `socks` / `http` 的节点；其他协议会被跳过并提示 |
+
+导入后的行为：
+
+- 预览对话框会列出识别到的线路、跳过原因与条数；确认后保存到本机并自动切为 **智能 / 直连 / 本机 10808 / 自定义 / 导入配置** 中的「导入配置」。
+- 最多保留 **8 条** 并去重；按文件顺序尝试，前一条不可用时自动试下一条，每条代理的内部握手重试规则与其他代理模式相同。
+- 只接受 HTTP 正向代理和 SOCKS5。**VMess、VLESS、Trojan、Shadowsocks、WireGuard 等不会运行**；若文件里只有这类节点，会提示先在 v2rayNG / Clash 等应用里启动 VPN，或导入这些应用提供的本地 HTTP/SOCKS 端口。
+- 需要用户名 / 密码的线路会被跳过（当前协议实现不带代理认证）；带 TLS 的 HTTP 代理线路也会跳过。
+- 文件最大 256K 字符（原始文件 1 MB 上限）；读取和解析完全在电视本地完成，不上传文件内容。
+- 示例文件里的地址是占位示例，请换成你自己的代理。
+
+## Pixiv 镜像源
+
+**设置 → 网络连接 → Pixiv 数据源** 和 **设置 → 浏览偏好 → Pixiv 图片镜像源** 可自由切换：
+
+| 类别 | 可用源 | 行为 |
+| --- | --- | --- |
+| 数据源 | 官方网页接口 / **HibiAPI 公共镜像** (`hibiapi.getloli.com`) | `智能`：先官方，网络类失败后自动切 HibiAPI，并在 3 分钟内优先镜像；`官方网页` 只用官方；`HibiAPI 镜像` 优先镜像、失败回退官方 |
+| 图片源 | 官方 `i.pximg.net` + 镜像 `i.pixiv.re` / `i.pixiv.nl` / `i.pixiv.cat` | `自动`：官方优先，失败后按 re → nl → cat 回退；也可固定优先任一镜像，失败仍会回退其它源 |
+
+- HibiAPI 路径为 `/api/pixiv/rank`、`/api/pixiv/search`、`/api/pixiv/illust`，返回 App API 结构；PixiTV 解析为同一套作品 / 详情 / 分页模型，不发送任何登录 Cookie 或 Token。
+- 图片镜像为**路径直通**：把 `https://i.pximg.net/...` 的主机替换为 `i.pixiv.re` / `i.pixiv.nl` / `i.pixiv.cat`，保留裁剪参数与 `img-master` / `img-original` 路径，因此列表缩略图仍然轻量，全屏原图仍然可用。
+- 2026-12-26 实测：`i.pixiv.re`、`i.pixiv.nl` 可在无代理时直连；`i.pixiv.cat` 直连超时但经代理可用，故排在自动回退末尾。HibiAPI 公共实例可在无代理时直连返回排行、搜索、详情。
+- **镜像数据源的限制**：HibiAPI 的搜索不返回总数（界面显示“已加载 N 件”而不是“找到约 N 件”），不内嵌同作者作品列表（详情页在镜像数据源下同作者行为空）；列表每页 30 条（官方为 50 / 60），自动翻页仍然可用。
+- 公共镜像是第三方免费服务，可能限流、超时或下线；数据默认仅从本机直接发往所选的 Pixiv / HibiAPI 域名或你的代理，不经过作者的中转服务器。请勿通过公共镜像提交账号凭据。正式、稳定使用仍建议官方接口 + 可信代理。
+
+## 界面预览
+
+以下图片由 Robolectric 原生图形管线驱动**真实 Activity + 真实 Pixiv 公共接口**渲染，尺寸 1920×1080，生成于 2026-12-26。时间、榜单与作品以 Pixiv 当时返回为准。
+
+| 发现（首页） | 排行榜 |
+| --- | --- |
+| [![发现首页](docs/screenshots/home-live.png)](docs/screenshots/home-live.png) | [![排行榜](docs/screenshots/ranking-live.png)](docs/screenshots/ranking-live.png) |
+
+| 搜索与热门标签 | 作品详情 |
+| --- | --- |
+| [![搜索结果](docs/screenshots/search-results-live.png)](docs/screenshots/search-results-live.png) | [![作品详情](docs/screenshots/detail-live.png)](docs/screenshots/detail-live.png) |
+
+| 全屏鉴赏 | 1.6× 放大与平移提示 |
+| --- | --- |
+| [![全屏鉴赏](docs/screenshots/viewer-live.png)](docs/screenshots/viewer-live.png) | [![全屏放大](docs/screenshots/viewer-zoom-live.png)](docs/screenshots/viewer-zoom-live.png) |
+
+| 设置 | 本地收藏 |
+| --- | --- |
+| [![设置](docs/screenshots/settings-live.png)](docs/screenshots/settings-live.png) | [![本地收藏](docs/screenshots/favorites-live.png)](docs/screenshots/favorites-live.png) |
+
+> Robolectric 截图没有真实电视窗口焦点，因此截图里只有测试主动聚焦的焦点环；在电视上由方向键正常移动焦点。
+
+### 真机安装验证
+
+**v1.0.0** 曾通过无线 ADB 安装到用户电视（ADB 识别为 `Toshiba_TV`，Android 11 / SDK 30，1920×1080），应用冷启动成功，实测遥控器方向键 / OK 能移动焦点并打开「设置 → 网络代理」弹窗；未发现应用崩溃。真机截图见 [tv-real-device.png](docs/screenshots/tv-real-device.png)。
+
+**v1.1.0 按用户要求尚未安装或运行到电视**，只完成了电脑侧的构建与自动测试；等待用户明确下指令后再进行真机安装验证。
+
+## 网络：直连、v2rayNG 与自定义代理
+
+Pixiv 在中国大陆通常无法直连。开发与验证时，本机已安装的 **v2rayN** 正在提供 `127.0.0.1:10808` 本地 SOCKS/HTTP 入口，我通过它完成了真实排行榜、搜索、详情、分页与图片下载验证（见 [验证记录](docs/VERIFICATION.md)）；过程中 v2rayN 线路偶尔出现 TLS 握手失败，PixiTV 的网络层对此做了自动重试。用户提到的 **FanVPN 浏览器扩展**无需使用；若以后 v2rayN 不可用，可用它作为电脑浏览器侧的备用入口，但它不是 Android TV 的 `VpnService`，不能替代电视端网络。
+
+电视上有三种常见用法：
+
+1. **v2rayNG / Clash / FanVPN 等以 Android VPN 模式运行**：保持 PixiTV 的「网络代理」为 **智能** 或 **直连**。系统 VPN 在 IP 层接管流量，应用内无需再填 SOCKS 地址。
+2. **v2rayNG 提供本机 SOCKS 端口**：默认端口 `10808`。PixiTV 的 **智能** 会探测 `127.0.0.1:10808` 并在可用时优先走它，否则直连；也可以手动选 **本机 10808**。
+3. **代理跑在电脑或路由器上**：在电脑端代理软件里开启“允许局域网连接”（v2rayN 的 Allow LAN），在 PixiTV 选择 **自定义**，填 `socks5://电脑局域网IP:10808` 或 `http://电脑局域网IP:7890`。也可以把电脑与电视用 ADB 端口反向映射（`adb reverse tcp:10808 tcp:10808`）后直接使用本机 10808。
+
+一个 10 秒自检：进入 **设置 → 测试 Pixiv 连通性**。结果会显示是否成功、实际线路与耗时，而不是只读缓存。
+
+> **智能模式的小提醒**：如果电视上恰有别的应用占用 10808 但并非可用代理，PixiTV 会先通过它尝试，再回退直连；可在设置里明确选择「直连」或「自定义」。自定义代理不接受带用户名密码的地址，以免凭据明文进入应用偏好；需要认证的代理请使用系统 VPN 模式。
+
+## 安装
+
+系统要求：**Android 8.0+（API 26+）**、横屏；支持 Android TV、电视盒子、带遥控器的智能电视，也可用鼠标 / 手指导航。
+
+1. 从 [GitHub Releases](https://github.com/gbdmry/PixiTV/releases/latest) 下载发布包 `PixiTV-v1.1.0.apk`，复制到 U 盘后在电视文件管理器安装；或
+2. `adb connect <电视IP>:5555` 后执行 `adb install -r PixiTV-v1.1.0.apk`。
+
+首次启动请在电视上允许“安装未知来源应用”。当前发布 APK 使用 **PixiTV 专用发布密钥**签名（RSA 4096，证书 `CN=PixiTV Release`），不再与 MYKS 共用演示密钥。已经装有 v1.0.0 正式签名版的设备可以直接覆盖安装 v1.1.0（同一密钥、versionCode 2，数据保留）；如果你此前安装过早期演示签名包，需要先卸载旧包再安装本包（Android 不允许不同签名的同名包覆盖安装，本机收藏与历史会被清除）。详见 [发布说明](docs/RELEASING.md)。
+
+## 遥控器操作
+
+| 位置 | 按键 | 行为 |
+| --- | --- | --- |
+| 全局 / 侧栏 | 方向键、OK | 在发现 / 排行 / 搜索 / 收藏 / 历史 / 设置间切换 |
+| 内容区 | 返回 | 先把焦点收回到当前选中的侧栏项；已在侧栏时第一次提示“再按一次返回键退出”，2 秒内再按退出 |
+| 首页 | 方向键、OK | Hero 与四行片单切换；OK 打开作品详情；行尾“查看全部”进入对应榜单 |
+| 首页 / 榜单 / 搜索结果 | MENU 或设置键 | 强制刷新当前页（重新请求 Pixiv，不读取新鲜缓存） |
+| 搜索框 / 屏幕键盘 | OK | 打开屏幕键盘；字母数字直接输入，「搜索」开始检索，「删除 / 清空 / 关闭」按需操作 |
+| 搜索页 | 手机输入 | 打开局域网二维码面板；手机扫码后输入中文 / 日文关键词，发送即搜索；返回键关闭面板 |
+| 作品详情 | 方向键、OK | 开始鉴赏 / 收藏 / 跳到同作者作品；返回退出详情 |
+| 全屏鉴赏 | 左右（未放大时） | 上一页 / 下一页（多页作品）；MEDIA_NEXT / PAGE_DOWN 也可翻页 |
+| 全屏鉴赏 | OK | 适合屏幕 → 1.6× → 2.4× → 适合屏幕循环 |
+| 全屏鉴赏 | 方向键（放大后） | 平移画面，边界受约束 |
+| 全屏鉴赏 | 上下 / MENU | 显示 / 隐藏标题、页码与操作提示；放大时保持显示 |
+| 全屏鉴赏 | 返回 | 放大状态先还原适合屏幕；适合屏幕时退出 |
+
+左上角 / 底部提示会随状态变化（加载中、未放大、放大、加载失败）。
+
+## 从源码构建
+
+环境要求：**JDK 21**、Android SDK Platform **36**、Build-Tools **35.0.0**（或 37）、AndroidX 依赖可从 Maven 获取。工程带 Gradle Wrapper 8.13 与 AGP 8.13.2。
+
+```powershell
+$env:JAVA_HOME = 'C:\path\to\jdk-21'
+$env:ANDROID_HOME = 'C:\path\to\Android\Sdk'
+.\gradlew.bat --no-daemon :app:assembleRelease
+.\gradlew.bat --no-daemon :app:testDebugUnitTest
+```
+
+输出：
+
+- `app/build/outputs/apk/release/app-release.apk`
+- 如需调试构建：`.\gradlew.bat :app:assembleDebug`
+
+工程依赖大部分已在本机 Gradle 缓存中，可加 `--offline`；全新机器首次构建需联网拉取依赖。
+
+### 测试与 Robolectric 截图
+
+- 普通单测：`.\gradlew.bat :app:testDebugUnitTest`（默认可离线运行；真实网络用例会自动跳过）。v1.1.0 有 **24 项常规单测**：官方 / HibiAPI 响应解析、代理配置 TXT / JSON / Clash YAML、导入线路路由、图片镜像顺序、本地片库。
+- 真实接口联调：设置环境变量 `PIXITV_LIVE_TEST=1` 后运行测试，共 **2 项**：① 通过本机 `127.0.0.1:10808` 的 v2rayN 访问真实官方 Pixiv 排行 / 搜索 / 详情 / 分页 / 图片；② **无代理直连** HibiAPI 排行 / 搜索 / 详情 / 分页 / 诊断 + `i.pixiv.re` 图片镜像，并验证 AUTO 官方失败时回退镜像。最终联合构建时 26 项全部通过（另有 1 项需显式开启的 Robolectric 截图用例跳过）。
+- 全流程截图：设置 `PIXITV_SCREENSHOT=1`、`PIXITV_TEST_PROXY=127.0.0.1:10808`，运行 `:app:testDebugUnitTest --tests com.pixitv.tv.MainActivityRenderTest`。测试会依次打开首页、榜单、搜索、设置、收藏、详情与全屏鉴赏，并把 1920×1080 截图写到 `docs/screenshots/`。
+
+**Windows 中文路径提示**：Java 21 在 Windows 下可能按本地编码读取 Gradle 的测试 `@argfile`，导致项目路径包含中文时单测报 `ClassNotFoundException`。可将项目映射到纯 ASCII 盘符后运行测试：
+
+```powershell
+subst P: "D:\DSH工作区\DS web\PixiTV"
+P:\gradlew.bat --no-daemon --offline :app:testDebugUnitTest
+```
+
+编译 APK 本身不受影响。
+
+### 签名与 Release
+
+`app/build.gradle.kts` 从项目根目录的 `keystore.properties` 读取签名（字段：`storeFile`、`storePassword`、`keyAlias`、`keyPassword`）。当前密钥文件为 `pixitv-release.jks`（别名 `pixitv`，证书主题 `CN=PixiTV Release, OU=Android TV, O=PixiTV, C=CN`，SHA-256 指纹 `5E:11:F5:C8:F0:C9:61:F9:BD:B9:CB:F0:34:17:EA:EA:37:E8:F4:F4:DE:05:D4:DA:D0:15:42:C1:6F:CA:59:88`，有效期至 2054-05-13）。
+
+**这个密钥是本机私密文件，不纳入 Git 或源码归档。** 同一目录外的 `..\_pixitv_release_key_backup` 有一份备份；请再离线保存一份，并牢记：后续每个可覆盖升级的 PixiTV 版本都必须使用同一把私钥签名。若丢失密钥，已安装用户将无法直接覆盖升级。详见 [发布说明](docs/RELEASING.md)。
+
+## 工程结构
+
+```
+PixiTV/
+├── app/src/main/java/com/pixitv/tv/
+│   ├── MainActivity.kt          # 侧栏、页面切换、统一返回 / MENU 语义
+│   ├── HomeController.kt        # Hero + 四行横向片单
+│   ├── RankingController.kt     # 模式标签 + 5 列排行网格 + 翻页
+│   ├── SearchController.kt      # 热门标签、屏幕键盘、手机二维码、搜索翻页
+│   ├── DetailActivity.kt        # 作品详情与同作者片单
+│   ├── ViewerActivity.kt        # 全屏鉴赏与遥控器键位
+│   ├── SettingsController.kt    # 代理、过滤、原图、清缓存、连通性测试
+│   ├── LibraryController.kt     # 本地收藏 / 历史
+│   ├── PhoneSearch.kt           # 局域网一次性二维码输入服务
+│   ├── TvKeyboardDialog.kt      # 遥控器屏幕键盘
+│   ├── data/                    # 模型、PixivParser、HibiParser、ProxyConfigParser、PixivApi、缓存、设置、LibraryStore
+│   ├── network/                 # NetworkRouter（线路、重试、SOCKS/HTTP 代理、Referer）
+│   ├── image/                   # ArtworkImageLoader（多源回退 + LRU/磁盘缓存）、ImageSourceResolver
+│   └── ui/                      # 卡片 Adapter、ZoomImageView、通用 UI 工具
+├── examples/                    # 代理配置示例：TXT / JSON / Clash YAML
+├── app/src/test/                # 解析 / 代理 / 本地库单测 + Live 联调 + Robolectric 流程
+├── docs/                        # 截图、架构、参考与验证记录
+├── scripts/generate_brand_assets.py
+├── dist/                        # 发布 APK、源码归档、校验和与更新内容
+└── README.md
+```
+
+技术栈：**Kotlin 2.3.10、AGP 8.13.2、AndroidX（Activity / Lifecycle / RecyclerView / Core）、OkHttp 4.12、kotlinx.serialization 1.7、kotlinx.coroutines 1.9、ZXing core 3.5.4**。没有自建业务服务器，也没有统计 / 广告 SDK。
+
+## 数据来源与边界
+
+- 官方数据源来自 Pixiv 公开网页接口：`ranking.php?...&format=json`、`ajax/search/artworks/...`、`ajax/illust/{id}`、`ajax/illust/{id}/pages`；官方图片来自 `i.pximg.net`，请求携带正常 `Referer: https://www.pixiv.net/`。
+- 可选镜像数据源为第三方 **HibiAPI 公共实例** (`https://hibiapi.getloli.com/api/pixiv/...`)；图片镜像为 `i.pixiv.re` / `i.pixiv.nl` / `i.pixiv.cat`。它们只在用户选择的镜像模式 / 回退路径中使用，不代表 Pixiv 官方或本项目对所有镜像的可用性承诺。
+- 不发送登录 Cookie、不生成私有签名、不使用账号令牌；请求失败时的中文提示与重试入口均不尝试绕过验证码 / 风险控制。
+- 公共接口并非稳定 API，字段或可用性可能变化；当前解析器对缺失的可选字段做了容错。
+- 搜索仅提供 **最新** 排序：官方匿名访问传入 `order=popular_d` 时返回与最新相同，故不把无效的“热门排序”做成按钮。
+- 排行榜当前公开模式为 **daily / weekly / monthly / rookie**；更早的 `day_male` 等旧模式已不可用，因此只展示可用的四个。
+
+更详细的结构、数据流、边界与验证范围见 [架构说明](docs/ARCHITECTURE.md)、[参考记录](docs/REFERENCES.md)、[验证记录](docs/VERIFICATION.md)。
+
+## License
+
+[MIT](LICENSE) © 2026 PixiTV contributors。第三方依赖及许可见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。

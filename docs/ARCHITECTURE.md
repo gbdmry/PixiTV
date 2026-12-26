@@ -1,0 +1,175 @@
+# PixiTV 架构说明
+
+## 1. 产品目标与设计取舍
+
+PixiTV 的目标不是复刻手机端 Pixiv，而是把“挑选作品 → 放大欣赏”压缩成遥控器可以完成的几件事：
+
+- 打开电视就有一张今日热榜 Hero 和四行可横向滑动的片单；
+- 遥控器 `返回` 永远先回到侧栏，而不是直接退出应用；
+- 作品详情负责“决定是否要看”，全屏 Viewer 负责“专心看”；
+- 没有账号也能使用；收藏、历史只留在本机，不伪装成 Pixiv 账号收藏；
+- 网络不稳定时明确显示是“离线缓存”还是“加载失败”，不把旧数据当在线成功。
+
+交互借鉴了 B 站第三方 TV 应用（BBLL / BBLLTV / BT）的左侧导航、大号高亮焦点、内容区返回先回导航等约定；没有复制这些项目的代码或素材。
+
+## 2. 模块图
+
+```
+MainActivity（侧栏 + 页面托管 + Back/MENU）
+ ├─ HomeController       ──> PixivApi.ranking(DAILY/WEEKLY/MONTHLY/ROOKIE)
+ ├─ RankingController    ──> PixivApi.ranking(mode, page)
+ ├─ SearchController     ──> PixivApi.search(keyword, LATEST, page)
+ │    ├─ TvKeyboardDialog
+ │    └─ PhoneSearch（本地一次性 HTTP 表单，二维码）
+ ├─ LibraryController     ──> LibraryStore（收藏 / 历史）
+ └─ SettingsController    ──> SettingsStore、NetworkRouter、PixivApi.diagnose()
+
+DetailActivity（真实详情）──> PixivApi.illust(id)、PixivApi.pages(id)
+ └─ ArtworkAdapter（同作者横向片单）
+
+ViewerActivity（全屏重交互）──> ArtworkImageLoader、ZoomImageView、LibraryStore
+
+ArtworkImageLoader ──> NetworkRouter.getImage(url)（Referer + 代理 + 重试）
+所有 PixivApi 请求      ──> NetworkRouter.getText(url, maxBytes)
+                           └─> ResponseCache（JSON，TTL + 旧缓存降级）
+```
+
+## 3. 网络层
+
+### 线路
+
+`RouteSpec` 只有三类：`DIRECT`、`SOCKS`、`HTTP`。`NetworkRouter` 根据 `ProxyMode` 生成候选线路：
+
+- `AUTO`：探测 `127.0.0.1:10808` TCP 端口，可用时 `[本机 SOCKS5, 直连]`；不可用时 `[直连, 本机 SOCKS5]`。
+- `DIRECT`：只走直连（系统 VPN 仍生效，因为 `Proxy.NO_PROXY` 只表示应用不再加代理）。
+- `LOCAL`：只走本机 SOCKS5 `127.0.0.1:10808`。
+- `CUSTOM`：解析并保存 `socks5://host:port`、`socks5h://...`、`http://host:port` 或裸 `host:port`（默认按 SOCKS5）。拒绝带用户名密码 / 路径 / query 的地址。
+
+### 重试与错误
+
+- 代理线路每轮最多 10 次尝试，针对 TLS 握手失败、连接被重置 / 提前关闭等非确定性错误；直连只尝试 1 次。
+- 403 / 429 会切换到下一条候选线路；404 / 400 等确定性错误立即失败。
+- 网络错误统一映射成 `PixivException(kind, httpCode)`：`userMessage` 给出中文提示；超时 / 网络错误提示中会指明可以检查「设置 → 网络代理」。
+- 每个 `RouteSpec` 对应一个 `OkHttpClient`（各自连接池、6s 连接、16s 读、16s 写、26s 总超时；`retryOnConnectionFailure=false`，重试由上层的线路 / 尝试策略统一控制）。
+- 请求头固定带桌面 Chrome UA 与 `Accept-Language`；图片请求与页面请求均带 `Referer: https://www.pixiv.net/`，这是 i.pximg.net 正常返回封面所需。
+
+> 开发环境实测 v2rayN 的本地入口约一半 TLS 握手会立即失败，curl 加 `--retry-all-errors` 才能稳定访问；因此重试并不是装饰，而是当前网络环境下可用性的关键。
+
+### 缓存
+
+- `ResponseCache`：文件缓存，文件 mtime 作为抓取时间；SHA-256(key) 做文件名；超过 220 个文件按最旧淘汰。
+- TTL：排行 10 分钟、搜索 8 分钟、详情 60 分钟、分页 24 小时。
+- 新鲜缓存的成功路径返回 `Loaded(fromCache=false)`；若网络请求失败但存在任意旧缓存，返回 `Loaded(fromCache=true)`，界面显示“离线缓存”或相应提示。若解析失败也会尝试旧缓存，不会把损坏数据当成新数据。
+- 图片：内存 `LruCache`（上限 = maxMemory 的 1/5，18–72 MB） + 磁盘（SHA-256(url).img，超过 240 个或 140 MB 时按最旧淘汰）。ImageLoader 在 ImageView 上用 `tag_image_job` / `tag_image_key` 防串图；卡片、列表与背景加载均复用。
+- “清除图片缓存”只删除图片磁盘缓存；JSON 缓存保留。缓存可能存在 `cacheDir`，不包含账号凭据。
+
+## 4. 数据解析
+
+`PixivParser` 使用 `JsonElement` 手动取值，对可选字段缺失容忍，主要映射：
+
+| 来源 | 关键字段 |
+| --- | --- |
+| 排行 `ranking.php?format=json` | `illust_id` / `illust_title` / `user_id` / `user_name` / `illust_page_count` / `illust_content_type.sexual` / `rating_count` / `view_count` / `url` |
+| 搜索 `ajax/search/artworks/...` | `body.illustManga.data[]`（或 `manga.data[]`）：`id` / `title` / `userName` / `profileImageUrl` / `xRestrict` / `pageCount` / `tags` 等 |
+| 详情 `ajax/illust/{id}` | `illustId`、`illustTitle`、`description`、`tags.tags[].tag`、`urls.small`、统计字段；`userIllusts` 中非 null 的若干同作者摘要 |
+| 分页 `ajax/illust/{id}/pages` | `body[].urls.{small,regular,original}` 与宽高；`ArtworkPage.bestUrl(original)` 选择地址 |
+
+说明：
+
+- 封面 URL 统一升级为 `i.pximg.net/c/540x540_70/...`，避免列表使用 250px 方图造成大屏发糊；头像 `_50` 升级为 `_170`。
+- 详情内嵌的 `userIllusts` 在 2026-12-26 的真实响应里 348 个键中只有 13 个非 null（包含当前作品）；这已足够填满“同作者作品”一行 12 张，不会为了 1 个作者页额外发几百个请求。
+- `description` 里的 HTML 由 `cleanHtml` 转成纯文本（`<br>` → 换行，去标签，解码常见实体），不渲染链接或脚本。
+- “全年龄过滤”在界面层按 `xRestrict == 0` 过滤；排行中的值来自 `illust_content_type.sexual`。API 原始数据保留以便即时切换过滤，不需要重新请求。
+
+## 5. 页面与状态机
+
+`MainActivity` 只负责一个 `FrameLayout` 里的六个页面（发现、排行、搜索、收藏、历史、设置），每个页面由一个 `PageController` 实现。共享的 `ArtworkAdapter` 支持：
+
+- 横向固定宽 `158dp` 卡片（首页片单、同作者）；
+- 5 列 `GridLayoutManager` 网格（排行、搜索、收藏、历史）；
+- 不同封面高度（首页 166dp、网格 182dp、同作者 150dp）；
+- 排名角标 `#N`、可选额外角标（历史的 `P2` 表示最后看到第 2 页）、多图角标 `N 张`；
+- 焦点缩放 1.05×、上浮 `translationZ`、焦点描边；`onViewRecycled` 时重置缩放并取消图片任务。
+
+各页面的加载 / 刷新代次由 `generation` 令牌守卫：切换榜单、重新搜索后，旧协程即使稍后返回也不会覆盖新状态或误清 `loading`。
+
+### 返回与退出
+
+- 页面控制器先处理自己的返回（例如手机输入浮层）；
+- 若焦点不在侧栏：回到当前选中的侧栏项；
+- 若焦点已在侧栏：第一次 Toast，2 秒内再次返回 `finish()`；按任何其他键清零计时；
+- MENU / 设置键：当前页实现 `onMenu()` 时优先处理（首页、排行、搜索支持强制刷新；搜索无关键词时打开屏幕键盘）。
+
+## 6. 全屏 Viewer
+
+- `ZoomImageView` 继承 `ImageView`，`ScaleType.MATRIX`。`fitToView` 计算基础缩放并居中；缩放 / 平移通过基础矩阵 `baseScale`、`baseTx/baseTy`、`zoom`、`panX/panY` 计算；放大后的平移被约束在 `(scaledSize - viewSize) / 2` 内，不会把画面拖丢。
+- 三档：1× → 1.6× → 2.4× → 1×；`OK` 循环。放大时方向键平移，`Back` 先还原适合屏幕，再按退出。
+- 翻页（左右 / 媒体下一首 / PAGE_DOWN / CHANNEL_DOWN 等）会重置上一张缩放状态；`loadGeneration` 令牌防止快速翻页时旧的图片回调覆盖新页。
+- “原图”设置在页面 `originalUrl` 与 `regularUrl` 不同时生效；原图下载 / 解码失败时静默回退标准高清。页面加载失败时显示重试提示（OK 重试）。
+- 顶部标题 / 作者 / 页码 / 画质（原图 / 标准 / 封面 / 加载失败），底部页码点（2–12 页时）与随状态变化的操作提示；3.2 秒自动隐藏。放大时保持信息显示。
+- Viewer 使用 `FLAG_KEEP_SCREEN_ON`，并在 `onPause/onDestroy` 移除隐藏任务。
+
+## 7. 本地数据
+
+- `SettingsStore`：SharedPreferences `pixitv_settings`，字段 `proxy_mode / custom_proxy / only_safe / load_original`；默认智能代理、仅全年龄、不加载原图。
+- `LibraryStore`：SharedPreferences `pixitv_library` 中保存一个 JSON `library_v1`，含 `favorites` 与 `history`。接口抽象为 `KeyValueStore`，所以纯 JVM 单测可以直接用内存实现。
+- 历史最多 80 条、按最近浏览排序；`recordViewed(artwork, page=0)` 在详情刷新时保留旧页码，在 Viewer 实际翻页 / 加载成功时记录新页码；收藏详情刷新后替换为最新摘要 `refreshFavorite`。
+- 没有云同步、外部分享、统计埋点或导出。
+
+## 8. 手机二维码输入
+
+`PhoneSearch.kt` 在电视的 Wi-Fi / 以太网 IPv4 上绑定随机端口的隐藏路径 `/search/{UUID}`，生成二维码。手机与电视同局域网扫码后，只需提交一个 `keyword` 表单字段，电视收到后立即关闭浮层并发起搜索。约束：
+
+- 只接受绑定地址上的本地连接；路由路径含一次性 UUID；
+- 限制请求头、正文大小（2048B）、请求行长度与 3 秒超时；
+- 输出 HTML 使用 nonce CSP、`Referrer-Policy: no-referrer`、`X-Content-Type-Options: nosniff`；
+- 输入限制 80 个字符，拒绝控制字符；失败 / 关闭时服务 socket 随协程取消；
+- 不需要公网服务；但某些路由器开启“AP 隔离”时手机无法访问电视，此时只能使用屏幕键盘、热门标签或电视蓝牙键盘。
+
+## 9. 已知限制
+
+- 未在实体 Android TV / 盒子上验收；Robolectric 模拟真实 Activity 与窗口渲染，但不能完全代表各厂商 ROM 的焦点、字体与内存行为。
+- 真实电视的低内存环境可能触发图片内存回收；ImageLoader 限制解码长边并捕获失败回退占位，不保证 4K 原图在 1GB 设备上一定成功。
+- `popular_d` 搜索排序在匿名接口上实测无效，所以没有提供“热门搜索排序”按钮。
+- 公共网页接口可能随 Pixiv 调整而失效；`PixivParser` 的容错会尽量给出中文错误与重试入口，不代表能够长期稳定。
+- Ugoira 动图、登录、账号收藏/关注、评论等未实现，详见 README 的“当前版本明确未做”。
+
+## 10. v1.1.0 增补：代理配置导入、镜像源与多源回退
+
+### 代理配置导入
+
+- `ProxyEndpoint(kind=SOCKS5|HTTP, host, port, name)` 是可序列化模型；`SettingsStore.importedProxies` 保存到 `pixitv_settings` 的 `imported_proxies` JSON 字段；`ProxyMode.IMPORTED` 使用它们，`NetworkRouter.routesFor(IMPORTED)` 按文件顺序映射为 `RouteSpec(SOCKS/HTTP)`。空列表抛出 `PixivException(CONFIG)` 并提示去导入。
+- `ProxyConfigParser`（纯 Kotlin，无 Android 依赖）做格式识别与容错解析：
+  - 文本：逐行 URI，`名称 | URI`、`URI # 名称`、注释；可识别的 `socks5/socks5h/socks/http` 进入线路列表。
+  - JSON：`proxies/servers/endpoints/nodes/outbounds` 数组；支持 `type/protocol` + `host/server/address` + `port`，也支持 V2Ray 风格的 `protocol=socks|http + settings.servers[0]` outbound；跳过 `freedom/blackhole` 等非代理 outbound。
+  - Clash / Mihomo YAML：仅扫描顶层 `proxies:` 的列表项（块格式或 `- {…}` 行内 map），把 `type: socks5/socks/http` 转成 ProxyEndpoint。
+  - 凭据（username/password 等）或 `tls: true` 的 HTTP 代理会被跳过并加入 warnings；不支持的协议名收集后统一提示，全部不支持时抛出带 v2rayNG / v2vpn 操作建议的 `ProxyImportException`。
+  - 去重键 `kind|host|port`，最多保留 8 条，超出会提示；输入上限 256K 字符（UI 读文件上限 1 MB）。
+- `MainActivity` 注册 `ActivityResultContracts.OpenDocument()`；`SettingsController.importProxyFile(uri)` 在 IO 读取，UI 线程显示预览 / 错误 AlertDialog，确认后写入设置并切到 IMPORTED。文件选择与解析完全本机完成，不发出网络请求。
+- `NetworkRouter.fetch` 的代理线路 10 次重试 / 线路回退对导入线路同样适用（每条线路按顺序）。
+
+### 数据源镜像
+
+- `ApiSourceMode`: `AUTO / OFFICIAL / HIBIAPI`，`PixivApi.sourceOrder()` 决定顺序：
+  - `OFFICIAL` → `[WEB]`；
+  - `HIBIAPI` → `[HIBI, WEB]`；
+  - `AUTO` → 默认 `[WEB, HIBI]`，若 `officialBlockedUntil > now` 则 `[HIBI, WEB]`。
+- 官方网络类错误（NETWORK / TIMEOUT / TLS / BLOCKED）发生后把 `officialBlockedUntil` 设为 3 分钟后；任意官方请求成功则清零。HibiAPI 失败仍可回退官方（顺序里包含 WEB）。
+- `loadFromSources` 使用带来源前缀的缓存键 `web:{key}` / `hibi:{key}`；按当前顺序读新鲜缓存，再按顺序请求，全部失败时按顺序回退到旧缓存并标记 `Loaded.fromCache=true`。请求通过同一个 `Semaphore(3)` 并发闸门。
+- `HibiParser` 解析：排行 `illusts + next_url` → `RankingPage(rankTotal=0, hasMore=next_url.isNotBlank())`；搜索 `illusts + next_url` → `SearchPage(total=0)`；详情 `illust.meta_pages` / `meta_single_page` → `ArtworkSummary + ArtworkPage`。`HibiParser.rankingModeApiValue`: daily/weekly/monthly→day/week/month，rookie→week_rookie；页大小 30。`authorWorks` 为空（镜像不内嵌同作者）；UI 的排行榜状态在 `rankTotal==0` 时只显示已加载条数，搜索在 `total==0` 时同理。
+- `PixivApi.illust` / `pages` 在 HIBI 来源分别调用 `/api/pixiv/illust`（当前两者会各自请求一次，分页由同一响应解析）；`diagnose()` 按当前模式逐源探测当天日榜，报告数据源标签与实际网络线路。
+
+### 图片镜像
+
+- `ImageSourceResolver.urlsFor(officialUrl, mode)` 只把 `https://i.pximg.net/...` 前缀改写为 `https://i.pixiv.re/...`、`i.pixiv.nl`、`i.pixiv.cat`，保留完整路径（crop / img-master / img-original / user-profile）。
+  - `AUTO`: official → re → nl → cat
+  - `OFFICIAL`: official only
+  - `PIXIV_RE`: re → official → nl → cat；`PIXIV_NL`、`PIXIV_CAT` 同理把对应镜像放首位
+- `ArtworkImageLoader.load` 新增 `fallbackUrls`（不改动已有调用语义）：按候选顺序查内存 LRU，未命中则后台依次 `loadBitmap`（磁盘缓存 + 网络），任一成功即显示并写内存，所有候选失败才回调 false。请求标签 `requestKey` 使用完整候选序列，列表复用时不会串图；每条候选的磁盘缓存以该候选 URL 为键。
+- 所有图片调用（首页 Hero 背景 / 海报、列表卡片、详情预览 / 背景 / 头像、同作者卡片、Viewer 背景、分页图）都使用 resolver 生成主 URL 与 fallbacks；Viewer 原图所有镜像失败后仍保留原有的 regular 回退逻辑。
+- 2026-12-26 实测三条路径镜像：`i.pixiv.re` 与 `i.pixiv.nl` 直连 200（缩略图裁剪路径 / master / original 均可用）；`i.pixiv.cat` 代理下 200、直连超时；ID 式 `pixiv.re/{id}.png` 也可用，但路径镜像保留裁剪尺寸，更适合 TV 缩略图，因此采用路径镜像。
+
+### 测试
+
+- 新纯 JVM 测试：`HibiParserTest`（排行 / 搜索 / 详情与分页 / 坏 JSON）、`ProxyConfigParserTest`（文本 / JSON+V2Ray outbound / Clash 块与内联 / 凭据与 TLS 跳过 / 仅不支持协议 / 去重上限 / 图片镜像顺序）、`NetworkRouterTest`（IMPORTED 顺序、类型、空配置错误）。
+- Live 联调新增第二用例：无代理直连 HibiAPI 排行 / 搜索 / 详情 / 分页 / 诊断与 `i.pixiv.re` 图片镜像，并验证 AUTO 在官方直连失败时能回退到 HibiAPI。旧用例继续通过本机 v2rayN 代理验证官方接口。

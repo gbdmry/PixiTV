@@ -1,0 +1,11 @@
+# 这是 Clash / Mihomo 风格配置中 PixiTV 能识别的部分示例。
+# PixiTV 只使用 proxies 列表里 type 为 socks5（或 socks）与 http 的节点；
+# vmess、vless、trojan、ss 等节点会被跳过，需要在 v2rayNG / Clash 等应用中运行。
+proxies:
+  - name: "本机 v2rayN"
+    type: socks5
+    server: 127.0.0.1
+    port: 10808
+  - {name: Home HTTP, type: http, server: 192.168.1.10, port: 7890}
+
+# 地址与端口仅为示例，请替换成你自己的代理。

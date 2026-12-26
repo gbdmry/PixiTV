@@ -1,0 +1,29 @@
+PixiTV v1.1.0 final verification summary (2026-12-26, Asia/Shanghai)
+
+Joint build + test task:
+  P:\gradlew.bat --no-daemon --offline --console=plain --continue :app:assembleRelease :app:testDebugUnitTest
+  PIXITV_LIVE_TEST=1, PIXITV_SCREENSHOT unset
+  Result: BUILD SUCCESSFUL in 27m 35s
+  26 tests passed, 1 opt-in Robolectric test skipped in this joint run.
+
+By test class (joint run):
+  HibiParserTest            4 tests  failures=0 skipped=0
+  LibraryStoreTest          3 tests  failures=0 skipped=0
+  LivePixivIntegrationTest  2 tests  failures=0 skipped=0  time=128.488s
+  NetworkRouterTest         4 tests  failures=0 skipped=0
+  PixivParserTest           7 tests  failures=0 skipped=0
+  ProxyConfigParserTest     6 tests  failures=0 skipped=0
+  MainActivityRenderTest    1 test   skipped=1 (run separately with PIXITV_SCREENSHOT=1)
+
+Live network test output (system-out from joint run):
+  LIVE MIRROR OK hibiRanking=30 hibiSearch=30 pages=1 mirrorImage=57834 report=HibiAPI 镜像 · 直连 autoWorks=30
+  LIVE OK ranking=50 search=60 pages=1 image=57834 route=官方网页 · 本机 SOCKS5 · 127.0.0.1:10808
+
+Separate Robolectric real-Activity visual flow:
+  Command: PIXITV_SCREENSHOT=1 PIXITV_TEST_PROXY=127.0.0.1:10808 :app:testDebugUnitTest --tests com.pixitv.tv.MainActivityRenderTest
+  Result: BUILD SUCCESSFUL in 4m 45s
+  fullTvFlowScreenshots: tests=1 failures=0 skipped=0 time=157.198s
+  See docs/verification/render-test-result.xml and 12 Robolectric screenshots in docs/screenshots/.
+  docs/screenshots/tv-real-device.png is from the earlier v1.0.0 physical TV install, not v1.1.0.
+
+v1.1.0 was NOT installed or launched on the user's TV: the user requested that TV installation/testing wait until they give the instruction.

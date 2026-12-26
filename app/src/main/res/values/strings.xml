@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PixiTV</string>
+    <string name="brand_name">PIXITV</string>
+    <string name="brand_tagline">把喜欢的画，放大到客厅</string>
+    <string name="settings_footer">PixiTV 是非官方第三方客户端，与 pixiv 没有隶属关系。作品与商标归原作者及权利人所有；应用不提供破解、付费内容绕过或账号写入能力。</string>
+</resources>

@@ -1,0 +1,134 @@
+# 验证记录
+
+验证时间：2026-12-26（Asia/Shanghai）。工作区环境 Windows 10/11、Intel i5-6200U、4GB RAM、无实体 Android TV / 模拟器。为绕开 Java 21 在 Windows 中文路径下的测试 `@argfile` 解码问题，测试通过 `subst P: "D:\DSH工作区\DS web\PixiTV"` 映射到 ASCII 盘符后执行；构建产物仍在原工作区。
+
+## 1. 自动单测
+
+命令（通过 P: 映射）：`P:\gradlew.bat --no-daemon --offline --console=plain :app:testDebugUnitTest`，环境变量 `PIXITV_LIVE_TEST=1`。
+
+结果：13 个用例全部通过（0 failed / 0 skipped）；另有 1 个需显式开启的 Robolectric 流程用例在本次普通测试中按设计跳过。
+
+| 测试类 | 用例数 | 覆盖 |
+| --- | ---: | --- |
+| `PixivParserTest` | 7 | 排行 / 搜索 / 详情 / 分页夹具；URL 升级；HTML 清洗；坏 JSON 报错；榜单最后一页不会误报还有下一页 |
+| `NetworkRouterTest` | 2 | SOCKS/HTTP 代理解析；拒绝非法或带凭据的地址 |
+| `LibraryStoreTest` | 3 | 本地收藏切换与持久化；历史去重、保留页码；80 条上限与分别清空 |
+| `LivePixivIntegrationTest` | 1 | **真实网络**：经本机 SOCKS5 127.0.0.1:10808 读取日榜、搜索、详情、分页、图片与连通性探测 |
+
+真实联调输出（来自测试 XML `system-out`；最终一轮 Live 用例耗时 41.245s，包含上游线路握手抖动时的外层重试）：
+
+```
+LIVE OK ranking=50 search=60 pages=1 image=57834 route=本机 SOCKS5 · 127.0.0.1:10808
+```
+
+此处的 `pages=1` 是当轮日榜第 1 名那张作品恰好只有 1 页；随后 Robolectric 全流程另行选取 3 页作品验证了分页、翻页与历史页码。
+
+> 上游免费节点在 17:00 左右出现一轮连续 TLS 握手失败，5 次尝试的旧策略在图片请求上曾失败一次。随后把代理单线路尝试次数提升为 10 次，并给 Live 联调增加最多 3 次外层重试；最终 `assembleRelease + testDebugUnitTest` 联合执行通过（Live 用例 41.245s）。
+
+## 2. Robolectric 真实 Activity 全流程
+
+命令：`PIXITV_SCREENSHOT=1 PIXITV_TEST_PROXY=127.0.0.1:10808`，执行 `:app:testDebugUnitTest --tests com.pixitv.tv.MainActivityRenderTest`。
+
+结果：`fullTvFlowScreenshots` 通过。首轮（修复背景 alpha 前）用时 139.862s；修复后重跑一轮通过，用时 174.345s（均为测试方法本身，不含编译）。它使用真实 `PixiApp` 单例、真实 `NetworkRouter`（自动探测 10808 → 本机 SOCKS5）、真实 Pixiv 公开接口与真实图片解码，驱动：
+
+1. `MainActivity` 首页四行加载、Hero 显示与截图；
+2. 点击侧栏「排行」→ 模式标签 → 41 件通过全年龄过滤的日榜作品 → 截图；
+3. 点击侧栏「搜索」→ 发现态截图 → 点击 `#初音ミク` → 60 件结果 → 截图；
+4. 设置页 → 截图；空「收藏」页 → 截图；
+5. 选取 3 页作品（当轮 `id=153667911`《大切》）→ 真实 `DetailActivity` 详情与同作者片单 → 截图；
+6. 点击收藏后进入 `ViewerActivity`：适合屏幕截图 → OK 放大 1.6× 截图 → 回到适合屏幕 → 右翻到第 2 页截图（计数 `2 / 3`）；
+7. 返回主界面查看收藏与历史：收藏=1、历史=1，历史最后页码为 1（作品第 2 页）并显示 `P2` 角标，均通过断言。
+
+生成了 12 张 1920×1080 截图于 `docs/screenshots/`（本次运行日志中的 `SCREENSHOT ...` 与本节一致）：
+
+`home-live.png`、`ranking-live.png`、`search-discover-live.png`、`search-results-live.png`、`settings-live.png`、`favorites-empty-live.png`、`detail-live.png`、`viewer-live.png`、`viewer-zoom-live.png`、`viewer-page2-live.png`、`favorites-live.png`、`history-live.png`。
+
+> 截图过程中发现并修复了一个视觉缺陷：背景 ImageView 加载成功后，ImageLoader 的淡入会把 XML 里设定的 `alpha=0.13` / `0.44` / `0.2` 覆盖成 1，导致详情页文字压在明亮背景上难以辨读。修复后 ImageLoader 接受 `targetAlpha`，Hero / 详情 / 鉴赏背景分别使用 0.66 / 0.13 / 0.2，并重新渲染验证。
+
+### 焦点说明
+
+Robolectric 默认按触摸设备运行，电视上的非触摸模式焦点行为无法在该环境完整复现。测试仅在截图前对目标 View 设置 `focusableInTouchMode=true` 后 `requestFocus()`，因此截图中能看到焦点描边（如日榜标签、设置首行）；生产代码保持 `focusable=true` 的 TV 行为不变。`Activity.currentFocus` 在 Robolectric 中仍为 null，但 `view.isFocused` 为 true，故不以 `currentFocus` 作为截图焦点依据。
+
+## 3. 尚未覆盖 / 需真机确认
+
+- 实体 Android TV / 盒子（Android 8–15）上的首次启动、遥控器 D-Pad 全路径、返回双击退出、长列表流畅度、低内存图片回收与厂商 ROM 字体差异。
+- 手机扫码输入全链路：Robolectric 无法模拟另一台局域网手机；`PhoneSearch` 的 HTTP 解析与二维码生成沿用了已在 MYKS 验证过的结构，但本版本未做真实手机扫码端到端测试。
+- 自定义代理弹窗在电视上的软键盘输入体验（电视通常无输入法；可用蓝牙 / USB 键盘、鼠标或 ADB）。
+- 原图模式对应的大图内存压力（原图失败会自动回退标准图，逻辑已实现，未在低内存 TV 上实测）。
+- 下载 / 播放 ugoira 未实现，不在本轮验收范围。
+
+## 4. 发布前复核清单
+
+- [x] `assembleRelease` 成功
+- [x] `apksigner verify --verbose` v2/v3 通过（minSdk 26，无需 v1）
+- [x] 证书主题为 `CN=PixiTV Release, OU=Android TV, O=PixiTV, C=CN`，RSA 4096，SHA-256 指纹与 `docs/verification/key-rotation.md` 一致
+- [x] `zipalign -c 4` 通过
+- [x] `aapt dump badging` 确认包名、版本、label、TV banner、leanback-launchable-activity、minSdk 26、targetSdk 35；`ACCESS_WIFI_STATE` 已移除，Wi-Fi 硬件声明为 required=false，纯以太网盒子可安装
+- [x] APK 内无 keystore / properties / 日志
+- [x] 源码归档不包含 `.gradle/`、`build/`、`*.jks`、`keystore.properties` 与本地路径
+- [x] `SHA256SUMS.txt` 与 dist 产物一致
+
+## 5. 签名轮换（2026-12-26 晚）
+
+最初的 v1.0.0 预览构建复用了 MYKS 的本地演示密钥（证书 `CN=MYKS Local Build`，SHA-256 `6C:65:58:1C:47:D3:50:2F:A0:27:2E:67:EB:15:EF:88:0E:64:7B:0C:C5:7D:3E:44:C1:72:9F:40:E8:01:76:F3`）。为了不把 PixiTV 的升级身份与旧项目绑定，正式交付前已生成并改用 PixiTV 专用发布密钥：
+
+- 证书主题：`CN=PixiTV Release, OU=Android TV, O=PixiTV, C=CN`
+- 证书 SHA-256：`5E:11:F5:C8:F0:C9:61:F9:BD:B9:CB:F0:34:17:EA:EA:37:E8:F4:F4:DE:05:D4:DA:D0:15:42:C1:6F:CA:59:88`
+- 密钥：PKCS12，RSA 4096，别名 `pixitv`，有效期至 2054-05-13
+- `apksigner verify --verbose --print-certs`：v2/v3 通过，证书主题与上述一致
+- 新 APK 位于 `dist/PixiTV-v1.0.0.apk`；证书、版本信息与校验和以 `docs/verification/apksigner.txt`、`aapt-badging.txt`、`test-summary.txt` 为准
+- 私钥、`keystore.properties` 和项目外备份都不在源码归档中；备份位于工作区 `_pixitv_release_key_backup`
+
+**兼容性影响**：先前演示签名版与本正式签名版使用不同证书，Android 无法覆盖升级。只安装过演示版的电视需要先卸载旧包，再安装 `dist/PixiTV-v1.0.0.apk`；此后保持同一发布密钥即可正常升级。应用代码与版本号未变（versionCode 1 / versionName 1.0.0），仅签名、说明与校验文件重新生成。
+
+## 6. 真机安装记录（2026-12-26 18:15）
+
+- 操作：通过 `adb connect 192.168.10.5:5555` 连接用户电视，`adb install -r dist/PixiTV-v1.0.0.apk` 返回 `Success`；首次安装前设备上不存在 `com.pixitv.tv`，没有旧签名冲突。
+- ADB 设备信息：`192.168.10.5:5555`，`Toshiba_TV`，Android 11（SDK 30），物理屏幕 1920×1080。
+- 安装后信息：`versionCode=1`，`versionName=1.0.0`，`firstInstallTime=2026-12-26 18:15:16`。
+- 启动验证：`am start -W -n com.pixitv.tv/.MainActivity` 冷启动成功（TotalTime 1609ms）；`dumpsys activity` 确认前台为 `com.pixitv.tv/.MainActivity`，近期 logcat 无 FATAL EXCEPTION / 应用崩溃。
+- 遥控器实测：logcat 中出现真实遥控器方向键（keycode 20/22）与 OK（keycode 23）事件，截图显示已从首页焦点导航到「设置 → 网络代理」单选弹窗；证明真机上的焦点移动、点击和弹窗渲染可用。截图：`docs/screenshots/tv-real-device.png`（1920×1080，截取自 TV）。
+- 未覆盖：电视端是否已配置可用 VPN / 代理、真实内容加载 / 图片加载、手机扫码等。安装时系统 `http_proxy` 为 `null`，电视上存在 `com.v2cross.proxy` / `com.wrongchao.v2vpn` 等应用，但本轮未修改其网络设置。
+
+## 7. v1.1.0 增量验证（2026-12-26 晚）
+
+### 构建与自动测试
+
+- 命令（经 P: ASCII 映射）：`P:\gradlew.bat --no-daemon --offline --console=plain --continue :app:assembleRelease :app:testDebugUnitTest`，设置 `PIXITV_LIVE_TEST=1`。结果：`BUILD SUCCESSFUL in 27m 35s`。
+- 常规 + Live 共 **26 项通过**，另 **1 项** Robolectric 流程用例按设计在联合测试中跳过（随后单独执行）。
+
+| 测试类 | 数量 | 覆盖 |
+| --- | ---: | --- |
+| `PixivParserTest` | 7 | 官方排行 / 搜索 / 详情 / 分页 / 最后一页边界 / URL 与 HTML 清洗 |
+| `HibiParserTest` | 4 | HibiAPI 排行、搜索、详情 / 多页图片、坏 JSON |
+| `ProxyConfigParserTest` | 6 | 纯文本、JSON、V2Ray outbound、Clash 块与内联 map、凭据 / TLS / 不支持协议提示、去重与上限、图片镜像顺序 |
+| `NetworkRouterTest` | 4 | 自定义代理 URL 解析、拒绝凭据 / 非法地址、IMPORTED 线路类型与顺序、空 IMPORTED 配置错误 |
+| `LibraryStoreTest` | 3 | 收藏、历史去重与页码保留、清空 |
+| `LivePixivIntegrationTest` | 2 | 真实网络：官方经本机 v2rayN；无代理 HibiAPI 与图片镜像 / AUTO 回退 |
+
+最终一轮 Live 测试耗时 128.488s（公共镜像偶有慢响应；路由器 / 镜像层自动重试）。`system-out`：
+
+```
+LIVE MIRROR OK hibiRanking=30 hibiSearch=30 pages=1 mirrorImage=57834 report=HibiAPI 镜像 · 直连 autoWorks=30
+LIVE OK ranking=50 search=60 pages=1 image=57834 route=官方网页 · 本机 SOCKS5 · 127.0.0.1:10808
+```
+
+- `HibiAPI` 用例使用 `ProxyMode.DIRECT` + `ApiSourceMode.HIBIAPI`，验证排行 30 条、搜索 30 条、详情、分页、诊断、`i.pixiv.re` 镜像下载 57,834B。
+- 同一用例的 AUTO 子步骤在官方网页接口无法直连时自动回退镜像并返回 30 条（`autoWorks=30`），验证了失败回退逻辑。
+- 官方用例经本机 v2rayN SOCKS5 127.0.0.1:10808 验证官方排行 50、搜索 60、详情、分页、图片 57,834B。
+
+### v1.1.0 的 Robolectric 真实 Activity 流程
+
+- 命令：`PIXITV_SCREENSHOT=1 PIXITV_TEST_PROXY=127.0.0.1:10808`，`:app:testDebugUnitTest --tests com.pixitv.tv.MainActivityRenderTest`。
+- 结果：`fullTvFlowScreenshots` 通过（0 failed / 0 skipped），测试方法耗时 157.198s；当前源码、真实官方接口（经本机 v2rayN）与真实图片解码。
+- 重新生成 12 张 1920×1080 Robolectric 截图（`home-live`、`ranking-live`、`search-discover-live`、`search-results-live`、`settings-live`、`favorites-empty-live`、`detail-live`、`viewer-live`、`viewer-zoom-live`、`viewer-page2-live`、`favorites-live`、`history-live`）；设置页截图已可见 v1.1.0 的「导入代理配置文件」「Pixiv 数据源」「Pixiv 图片镜像源」新行，侧栏版本为 v1.1.0。
+- 验证流程：首页 → 排行 → 搜索发现 / 结果 → 设置 → 空收藏 → 详情（3 页作品）→ 收藏 → 全屏（适合 / 1.6× / 第 2 页）→ 收藏 / 历史；LIBRARY 断言 favorites=1、history=1 通过。
+- `tv-real-device.png` 仍是 v1.0.0 安装时的真机截图，不是 v1.1.0 的真机证据。
+
+### v1.1.0 发布检查
+
+- [x] `aapt dump badging`：`com.pixitv.tv` versionCode=2 versionName=1.1.0，minSdk 26，targetSdk 35，TV banner、leanback-launchable-activity、Wi-Fi 硬件 required=false
+- [x] `apksigner verify --verbose --print-certs`：v2/v3 通过；证书仍为 PixiTV Release（RSA 4096，SHA-256 `5E:11:F5:C8:F0:C9:61:F9:BD:B9:CB:F0:34:17:EA:EA:37:E8:F4:F4:DE:05:D4:DA:D0:15:42:C1:6F:CA:59:88`）
+- [x] `zipalign -c 4` 通过
+- [x] 源码归档排除 `.jks` / `keystore.properties` / `local.properties` / `build` / 缓存 / APK
+- [x] v1.1.0 **尚未安装到电视**（用户明确要求等其下指令后再安装测试）；当前电视上仍是 v1.0.0。覆盖安装 v1.1.0 可在用户授权后直接保留数据的升级（versionCode 2、同一签名）。

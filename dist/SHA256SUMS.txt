@@ -1,0 +1,2 @@
+c37898b3a121135b2ade4cd6358805df0813c3ddfa3588b3fcaf73c17bbd7015  PixiTV-v1.1.0.apk
+2557146b82c39f07cdfbb855a2e359a6ee1ee6cfc28b1425d41b31bcbfd75d3a  PixiTV-1.1.0-source.zip

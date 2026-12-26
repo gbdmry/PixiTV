@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ink">#0A0D17</color>
+    <color name="ink_2">#101524</color>
+    <color name="ink_3">#182035</color>
+    <color name="panel">#131A2C</color>
+    <color name="panel_high">#1C2742</color>
+    <color name="line">#2B3650</color>
+    <color name="text_primary">#F5F7FD</color>
+    <color name="text_secondary">#B8C1D9</color>
+    <color name="text_muted">#8591AE</color>
+    <color name="accent">#0096FA</color>
+    <color name="accent_bright">#45BDFF</color>
+    <color name="accent_deep">#006FCC</color>
+    <color name="accent_soft">#163B63</color>
+    <color name="pink">#FF6FAE</color>
+    <color name="warm">#FFB454</color>
+    <color name="success">#62E2AD</color>
+    <color name="danger">#FF8591</color>
+    <color name="white">#FFFFFF</color>
+    <color name="black">#000000</color>
+    <color name="transparent">#00000000</color>
+</resources>

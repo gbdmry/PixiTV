@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.pixitv.tv.MainActivityRenderTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-26T11:39:31.665Z" hostname="DESKTOP-7EUN9FC" time="157.198">
+  <properties/>
+  <testcase name="fullTvFlowScreenshots" classname="com.pixitv.tv.MainActivityRenderTest" time="157.198"/>
+  <system-out><![CDATA[FOCUS target=2131034197 current=null heroShadow=true
+HOME title=ファム・スール rows=4
+SCREENSHOT P:\app\..\docs\screenshots\home-live.png 1920x1080 bytes=1548084
+FOCUS target=-1 current=null heroShadow=false
+SCREENSHOT P:\app\..\docs\screenshots\ranking-live.png 1920x1080 bytes=1944593
+RANKING count=41
+SCREENSHOT P:\app\..\docs\screenshots\search-discover-live.png 1920x1080 bytes=271005
+FOCUS target=-1 current=null heroShadow=false
+SCREENSHOT P:\app\..\docs\screenshots\search-results-live.png 1920x1080 bytes=1340808
+SEARCH count=60
+FOCUS target=2131034261 current=null heroShadow=false
+SCREENSHOT P:\app\..\docs\screenshots\settings-live.png 1920x1080 bytes=237414
+SCREENSHOT P:\app\..\docs\screenshots\favorites-empty-live.png 1920x1080 bytes=229747
+DETAIL selected id=153667911 title=大切 pages=3
+FOCUS target=2131034179 current=null heroShadow=null
+SCREENSHOT P:\app\..\docs\screenshots\detail-live.png 1920x1080 bytes=1288985
+SCREENSHOT P:\app\..\docs\screenshots\viewer-live.png 1920x1080 bytes=1406602
+SCREENSHOT P:\app\..\docs\screenshots\viewer-zoom-live.png 1920x1080 bytes=1485393
+SCREENSHOT P:\app\..\docs\screenshots\viewer-page2-live.png 1920x1080 bytes=1198900
+VIEWER counter=2 / 3
+SCREENSHOT P:\app\..\docs\screenshots\favorites-live.png 1920x1080 bytes=426417
+SCREENSHOT P:\app\..\docs\screenshots\history-live.png 1920x1080 bytes=423104
+LIBRARY favorites=1 history=1
+]]></system-out>
+  <system-err><![CDATA[Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+]]></system-err>
+</testsuite>
