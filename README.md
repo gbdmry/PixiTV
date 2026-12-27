@@ -156,7 +156,7 @@ PixiTV 把 Pixiv 的插画 / 漫画浏览做成了一张“客厅大屏片单”
 
 **v1.2.0 已于 2026-12-27 09:45 按用户指令更新到电视**（电视 IP 已从 192.168.10.5 变为 192.168.10.8）：`adb install -r` 返回 Success，`versionCode=4` / `versionName=1.2.0`，`firstInstallTime` 保持 18:15:16（本地设置与已导入的 6 条线路保留），冷启动 TotalTime 996ms，无崩溃。真机截图：[tv-v1.2.0-searchpage.png](docs/screenshots/tv-v1.2.0-searchpage.png) 显示「用电视键盘搜索」对话框与电视默认的搜狗 TV 输入法键盘；[tv-v1.2.0-settings.png](docs/screenshots/tv-v1.2.0-settings.png) 显示 v1.2.0 设置页新增的「节点订阅链接」行。真机已验证系统输入法键盘会弹出；完整遥控器选词 / 提交与订阅 URL 实际拉取尚未在电视上逐项验证。
 
-**v1.3.0 尚未安装到电视**：当前电视上运行的是 v1.2.0；等待用户指令后再更新并验证登录流程。
+**v1.3.0 已于 2026-12-27 14:56 按用户指令安装到电视**（`192.168.10.8:5555`，`Toshiba_TV`）：`adb install -r` 成功，`versionCode=5` / `versionName=1.3.0`，`firstInstallTime` 保持 2026-12-26 18:15:16（本机设置与已导入线路保留），冷启动 TotalTime 1452ms。真机截图：[tv-v1.3.0-account.png](docs/screenshots/tv-v1.3.0-account.png) 显示 v1.3.0 侧栏「账号」页、登录说明与「用电视浏览器登录 / 粘贴回调链接」按钮。实测点击登录按钮后，系统启动了 `mark.via` 打开 `https://app-api.pixiv.net/...` 登录地址（Android ActivityTaskManager 日志见 `docs/verification/tv-login-browser-launch.txt`）；没有代替用户输入 Pixiv 账号密码，真实授权与登录后收藏 / 关注加载待用户本人完成。
 
 ## 网络：直连、v2rayNG 与自定义代理
 

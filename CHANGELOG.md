@@ -6,7 +6,7 @@
 - **查看自己账号的收藏与关注**：登录后显示头像、昵称、Pixiv ID；三个标签 **公开收藏 / 私密收藏 / 关注新作**（已关注画师的新作品，不是关注画师名单），5 列网格、自动翻页、MENU 刷新、全年龄过滤、空状态 / 错误重试。收藏 / 历史仍为本机片单，与账号数据独立。
 - 新增 `NetworkRouter.appRequest`：App API / OAuth 的请求头（`Authorization: Bearer`、`App-OS`、`App-Version`、`X-Client-Time`、`X-Client-Hash` 等）、GET / 表单 POST、线路重试与代理回退；`AccountParser` 解析 token 与 App API 插画列表；`HibiParser.parseAppIllustPage` 复用 App API 插画对象映射。
 - 新增 `AccountController` + `page_account.xml`、侧栏 `navAccount` 与 `ic_account`；Manifest 注册 `pixiv` / `pixiv-inner` 的 `account/login` 回调 intent-filter。新增 `AccountClientTest`（6 项 Robolectric/单元）与 `NetworkRouterAppRequestTest`（1 项本地 HTTP 验证 App API 请求头 / 表单）。
-- 版本号提升为 `versionCode 5` / `versionName 1.3.0`，保持 PixiTV 发布密钥；v1.3.0 尚未安装到电视（当前电视为 v1.2.0）。
+- 版本号提升为 `versionCode 5` / `versionName 1.3.0`，保持 PixiTV 发布密钥。2026-12-27 14:56 按用户指令安装到电视（`firstInstallTime` 保持、已导入线路保留）；真机确认「账号」页显示与点击登录后启动 Via 浏览器打开 Pixiv OAuth 登录地址，真实账号授权由用户完成。
 
 ## 1.2.0 — 2026-12-27
 

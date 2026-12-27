@@ -1,0 +1,8 @@
+﻿PixiTV v1.3.0 TV login browser-launch evidence (filtered logcat excerpt, 2026-12-27 Asia/Shanghai)
+Device: 192.168.10.8:5555 (Toshiba_TV, Android 11). Source: adb -s 192.168.10.8:5555 logcat -d -v time
+
+ActivityTaskManager START lines carrying the Pixiv OAuth login URL, from com.pixitv.tv uid 10270:
+
+12-27 14:59:29.770 I/ActivityTaskManager(  928): START u0 {act=android.intent.action.VIEW dat=https://app-api.pixiv.net/... cmp=mark.via/.Trampoline} from uid 10270
+
+Note: these prove that the app launched a browser for the OAuth URL. They do not prove a user login or token exchange.

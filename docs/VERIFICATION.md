@@ -219,5 +219,8 @@ LIVE OK ranking=50 search=60 pages=1 image=57834 route=官方网页 · 本机 SO
 
 ### 真机状态
 
-- **v1.3.0 未安装到电视**（当前电视为 v1.2.0；等待用户指令后再更新）。因此电视浏览器唤起登录页、`pixiv://account/login` 回调回到 PixiTV、真实账号收藏 / 关注加载、令牌刷新与退出登录尚未在实体电视上验证。v1.3.0 的交付依据为编译 / 打包 / 签名与上述自动测试。
+- **v1.3.0 已按用户指令“安装”更新到电视**（2026-12-27 14:56:27，`192.168.10.8:5555`，`Toshiba_TV` / Android 11）：安装前 versionCode=4 / 1.2.0；`adb install -r dist/PixiTV-v1.3.0.apk` → `Success`；安装后 `versionCode=5` / `versionName=1.3.0`，`firstInstallTime=2026-12-26 18:15:16` 保持、`lastUpdateTime=2026-12-27 14:56:27`，本机设置与已导入的 6 条 FanVPN 线路保留。`am start -W -n com.pixitv.tv/.MainActivity` 冷启动 `TotalTime=1452ms`，`mResumedActivity=com.pixitv.tv/.MainActivity`；近期 logcat 无来自 `com.pixitv.tv` 的 FATAL EXCEPTION / ANR。
+- **真机账号页**：通过遥控器方向键从侧栏进入「账号」并截图，显示 v1.3.0 侧栏（发现 / 排行 / 搜索 / 收藏 / 历史 / 账号 / 设置）、标题“账号 / Pixiv 账号 · 查看自己的收藏与关注”、状态“未登录”、说明文字以及「用电视浏览器登录」/「粘贴回调链接」两个按钮，焦点环在「用电视浏览器登录」。截图：`docs/screenshots/tv-v1.3.0-account.png`（1920×1080，自电视截取）。
+- **真机浏览器唤起**：在账号页按 OK 点击「用电视浏览器登录」后，设备日志出现 `ActivityTaskManager: START u0 {act=android.intent.action.VIEW dat=https://app-api.pixiv.net/... cmp=mark.via/.Trampoline} from uid 10270`（com.pixitv.tv 的 UID），系统以 Via 浏览器打开了 OAuth 登录地址。同一时段还出现过 `cmp=com.ifacetv.browser/...BrowserActivity` 的 ACTION_VIEW 启动记录（电视当时正在让用户选择默认浏览器）。过滤后的日志摘录见 `docs/verification/tv-login-browser-launch.txt`。
+- **尚未真机验证**：未输入任何真实 Pixiv 账号 / 密码，也未完成真实授权码交换、`pixiv://account/login` 回调到 PixiTV、登录后的公开 / 私密收藏加载、关注新作、令牌刷新与退出登录。测试期间电视用户有自行操作（打开了 Hiddify、选择默认浏览器等），因此没有把后续画面状态归因于 PixiTV。自动化未代替真实登录。
 - 登录与账号 API 依赖的 `app-api.pixiv.net` / `oauth.secure.pixiv.net` 不在 HibiAPI 镜像覆盖范围内；电视需通过可用的网络代理 / VPN 访问这些官方域名（v1.2.0 真机上曾验证官方网页接口经导入的 FanVPN HTTPS 节点可用，但 app-api / oauth 域名尚未单独验证）。

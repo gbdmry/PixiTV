@@ -26,12 +26,12 @@
 
 - `versionCode 5` / `versionName 1.3.0`；仍使用 PixiTV 专用发布密钥。
 - v1.0.0 / v1.1.0 / v1.1.1 / v1.2.0 正式签名版可直接覆盖安装，本机收藏 / 历史与已导入网络设置保留。
-- **v1.3.0 尚未安装到电视**：当前电视运行 v1.2.0，等待用户指令后更新并验证浏览器登录回调。
+- 2026-12-27 14:56 已按用户指令安装到电视（Toshiba TV / Android 11）：versionCode 5、versionName 1.3.0，本机设置与已导入线路保留；真机确认「账号」页显示，点击「用电视浏览器登录」后电视用 Via 浏览器打开了 Pixiv OAuth 登录地址。真实账号授权与回调由用户完成；自动化未代替真实登录。
 
 ## 验证
 
 - v1.3.0 最终回归：常规单测 / Robolectric 测试通过（详见 `docs/VERIFICATION.md` §10 与 `docs/verification/test-summary.txt`）。
-- 登录流程需要用户本人在 Pixiv 官方页面授权，自动化无法代替真实账号授权；构建交付后将在电视上验证浏览器唤起、回调传递与失败提示。
+- 登录流程需要用户本人在 Pixiv 官方页面授权，自动化无法代替真实账号授权；电视上已验证「账号」页与浏览器唤起（ActivityTaskManager 日志见 `docs/verification/tv-login-browser-launch.txt`），回调传递 / 真实授权仍需用户实际登录后确认。
 - 构建、签名（v2/v3）、zipalign、源码归档与 SHA-256 校验见 `SHA256SUMS.txt`。
 
 ## 附件
