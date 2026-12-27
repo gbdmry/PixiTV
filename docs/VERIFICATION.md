@@ -179,7 +179,12 @@ LIVE OK ranking=50 search=60 pages=1 image=57834 route=官方网页 · 本机 SO
 - `apksigner verify --verbose --print-certs`：v2 / v3 通过；签名证书仍为 `CN=PixiTV Release, OU=Android TV, O=PixiTV, C=CN`，RSA 4096，SHA-256 `5E:11:F5:C8:F0:C9:61:F9:BD:B9:CB:F0:34:17:EA:EA:37:E8:F4:F4:DE:05:D4:DA:D0:15:42:C1:6F:CA:59:88`；`zipalign -c 4` 通过。
 - 发布资料与证据：`docs/verification/aapt-badging.txt`、`apksigner.txt`、`test-summary.txt`；源码归档与 SHA256 见 `dist/`。
 
-### 真机安装状态
+### 真机更新与验证（用户指令“更新”，2026-12-27 09:45）
 
-- **v1.2.0 未安装到电视**（遵守此前“下指令后再更新”的约定）。电视当前仍是 2026-12-26 20:27 安装的 v1.1.1；`tv-v1.1.1.png` 是最后一次真机截图，不代表 v1.2.0。
-- v1.2.0 的电视系统键盘、订阅链接输入与解析未在实体电视上实测；当前依据为 Robolectric 对话框测试、编译 / 打包与资源绑定检查。等待用户说“更新”后再覆盖安装并做真机截图 / 键盘验证。
+- 电视原地址 `192.168.10.5:5555` 不可达；扫描局域网 5555 端口发现同一台电视的新地址 `192.168.10.8:5555`（`Toshiba_TV`，Android 11 / SDK 30），重新连接成功。原先安装的是 `versionCode=3 / 1.1.1`（firstInstallTime 2026-12-26 18:15:16，lastUpdateTime 20:27:23）。
+- `adb install -r dist/PixiTV-v1.2.0.apk` → `Success`；更新后 `versionCode=4`、`versionName=1.2.0`，`firstInstallTime=2026-12-26 18:15:16` 保持，`lastUpdateTime=2026-12-27 09:45:19`；说明同签名原地升级成功，设置与已导入的 6 条线路保留。用户电视此前已导入 FanVPN 配置且「测试 Pixiv 连通性」显示成功（截图见下）；首页内容正常加载。
+- `am start -W -n com.pixitv.tv/.MainActivity` 冷启动成功，`TotalTime=996ms`；查看近期 logcat 无 `FATAL EXCEPTION` / `ANR in com.pixitv.tv`。
+- 电视启用的输入法列表包含 `com.sohu.inputmethod.sogou.tv/.SogouIME`（系统默认）、`com.hisense.padinputmethod/.SoftKeyboard`、`com.android.tvremoteime/.IMEService`、`com.qingtv.ime/.QingImeService`。
+- **系统键盘真机证据**：通过遥控器方向键进入「搜索」并打开搜索框后，电视屏幕出现应用内的「用电视键盘搜索」对话框（EditText 获得焦点），同时弹出电视默认的 **搜狗 TV 输入法**（底部显示 9 宫格数字、QWERTY 与「搜索」键）。截图：`docs/screenshots/tv-v1.2.0-searchpage.png`（1920×1080，自电视截取）。这验证了 v1.2.0 的 IME 唤起逻辑在真实电视上工作，而不仅是在 Robolectric 中通过。
+- 设置页截图：`docs/screenshots/tv-v1.2.0-settings.png`，显示侧栏 v1.2.0、网络卡片中的「节点订阅链接 · 未解析」新行，以及已导入的 6 条线路、当前线路「导入配置」和「测试 Pixiv 连通性」成功结果（官方网页 · 导入「美国·01」HTTPS · fan.365747.xyz:443 · 493 ms）。
+- 未完成 / 未验证：① 未用实体遥控器在搜狗键盘里逐字选词并提交搜索；通过 `adb shell input text` 注入拉丁字母不能可靠驱动搜狗 TV 输入法，且注入后的画面出现了既有搜索结果，因此不把该次注入算作“电视键盘输入提交成功”。编辑器 action 的提交逻辑由 `TvImeInputDialogTest`（Robolectric）覆盖。② 没有可用的真实节点订阅 URL，因此「节点订阅链接」的电视端输入、拉取、解析结果对话框未做真机端到端验证；解析逻辑由 `SubscriptionParserTest` 覆盖。③ 订阅中 VMess/VLESS 等仍不支持直接拨号（见正文边界）。测试后将电视切回 PixiTV 首页。

@@ -33,7 +33,7 @@
 
 - 纯文本代理配置支持 `https://host:port#名称`。
 - 版本号：`versionCode 4` / `versionName 1.2.0`，仍使用 PixiTV 专用发布密钥（RSA 4096）。v1.0.0 / v1.1.0 / v1.1.1 正式签名版可直接覆盖升级，收藏与历史保留。
-- **本版本尚未安装到电视**：当前电视运行 v1.1.1；等待用户指令后更新。
+- 2026-12-27 09:45 已按用户指令通过 ADB 覆盖更新到电视（Toshiba TV / Android 11）：versionCode 4、versionName 1.2.0，原有设置和已导入线路保留；冷启动成功，真机截图确认「用电视键盘搜索」对话框弹出默认的搜狗 TV 输入法键盘。详见 `docs/VERIFICATION.md` §9。
 - 构建：`assembleRelease`、v2/v3 签名校验、zipalign、源码归档与 SHA-256 校验（见 `SHA256SUMS.txt` 与 `docs/VERIFICATION.md`）。
 
 ## 附件

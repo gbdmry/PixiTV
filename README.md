@@ -124,7 +124,7 @@ PixiTV 把 Pixiv 的插画 / 漫画浏览做成了一张“客厅大屏片单”
 
 **v1.1.1 已于 2026-12-26 20:27 按用户指令覆盖安装到同一台电视**：`adb install -r` 成功，`versionCode=3` / `versionName=1.1.1`；`firstInstallTime` 保持 18:15:16，说明是原地升级、本地数据保留；冷启动 TotalTime 1188ms，未发现崩溃。真机截图见 [tv-v1.1.1.png](docs/screenshots/tv-v1.1.1.png)，已显示 v1.1.1 设置页与新增选项。真机侧未覆盖：通过电视文件选择器实际导入文件、用 FanVPN 节点连接、Pixiv 内容加载。
 
-**v1.2.0 尚未安装到电视**：当前电视上运行的是 v1.1.1；等待用户指令后再覆盖更新并做真机验证。
+**v1.2.0 已于 2026-12-27 09:45 按用户指令更新到电视**（电视 IP 已从 192.168.10.5 变为 192.168.10.8）：`adb install -r` 返回 Success，`versionCode=4` / `versionName=1.2.0`，`firstInstallTime` 保持 18:15:16（本地设置与已导入的 6 条线路保留），冷启动 TotalTime 996ms，无崩溃。真机截图：[tv-v1.2.0-searchpage.png](docs/screenshots/tv-v1.2.0-searchpage.png) 显示「用电视键盘搜索」对话框与电视默认的搜狗 TV 输入法键盘；[tv-v1.2.0-settings.png](docs/screenshots/tv-v1.2.0-settings.png) 显示 v1.2.0 设置页新增的「节点订阅链接」行。真机已验证系统输入法键盘会弹出；完整遥控器选词 / 提交与订阅 URL 实际拉取尚未在电视上逐项验证。
 
 ## 网络：直连、v2rayNG 与自定义代理
 

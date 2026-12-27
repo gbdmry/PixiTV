@@ -7,7 +7,7 @@
 - **订阅中可直接使用的线路**：HTTP / HTTPS / SOCKS5 节点会被提取，可一键「导入可用线路」保存并启用「导入配置」（最多 8 条）。VMess / VLESS / Trojan / Shadowsocks 等隧道协议本轮只解析与展示，PixiTV 仍不会直接拨号它们（需继续使用 v2rayNG / Clash 等 VPN 应用）；后续可考虑接入 sing-box / Xray 内核。
 - 代理配置纯文本解析额外支持 `https://host:port#名称` 形式。
 - UI / 持久化：设置网络卡片新增「节点订阅链接」行；`TvImeInputDialog` 为搜索和订阅 URL 输入共用；`AppSettings` 新增订阅链接、节点数、可用线路数、最近解析时间字段。
-- 新增 `SubscriptionParserTest`（5 项）与 `TvImeInputDialogTest`（2 项 Robolectric）；版本号提升为 `versionCode 4` / `versionName 1.2.0`，保持同一 PixiTV 发布密钥；v1.2.0 **尚未安装到电视**，当前电视运行 v1.1.1。
+- 新增 `SubscriptionParserTest`（5 项）与 `TvImeInputDialogTest`（2 项 Robolectric）；版本号提升为 `versionCode 4` / `versionName 1.2.0`，保持同一 PixiTV 发布密钥。2026-12-27 09:45 按用户指令“更新”通过 ADB 覆盖安装到电视，`firstInstallTime` 保持、设置保留；真机截图确认「节点订阅链接」新行与电视系统搜狗输入法键盘弹出（详见 `docs/VERIFICATION.md` §9）。
 
 ## 1.1.1 — 2026-12-26
 
