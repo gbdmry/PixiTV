@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.0 — 2026-12-27
+
+- **Pixiv 账号登录**：侧栏新增「账号」页，使用 OAuth2 Authorization Code + PKCE；点击「用电视浏览器登录」交给电视浏览器打开 Pixiv 官方登录页，成功授权后由 `pixiv://account/login?code=…` / `pixiv-inner://...` 回调回到应用并换取 access / refresh token。支持浏览器未自动返回时粘贴回调链接。应用不接触 Pixiv 密码，令牌只保存在私有 SharedPreferences，支持自动刷新与退出清除。
+- **查看自己账号的收藏与关注**：登录后显示头像、昵称、Pixiv ID；三个标签 **公开收藏 / 私密收藏 / 关注新作**（已关注画师的新作品，不是关注画师名单），5 列网格、自动翻页、MENU 刷新、全年龄过滤、空状态 / 错误重试。收藏 / 历史仍为本机片单，与账号数据独立。
+- 新增 `NetworkRouter.appRequest`：App API / OAuth 的请求头（`Authorization: Bearer`、`App-OS`、`App-Version`、`X-Client-Time`、`X-Client-Hash` 等）、GET / 表单 POST、线路重试与代理回退；`AccountParser` 解析 token 与 App API 插画列表；`HibiParser.parseAppIllustPage` 复用 App API 插画对象映射。
+- 新增 `AccountController` + `page_account.xml`、侧栏 `navAccount` 与 `ic_account`；Manifest 注册 `pixiv` / `pixiv-inner` 的 `account/login` 回调 intent-filter。新增 `AccountClientTest`（6 项 Robolectric/单元）与 `NetworkRouterAppRequestTest`（1 项本地 HTTP 验证 App API 请求头 / 表单）。
+- 版本号提升为 `versionCode 5` / `versionName 1.3.0`，保持 PixiTV 发布密钥；v1.3.0 尚未安装到电视（当前电视为 v1.2.0）。
+
 ## 1.2.0 — 2026-12-27
 
 - **首页搜索支持电视系统键盘**：点击搜索框（或「电视键盘」按钮）打开应用内的系统输入法对话框；电视自带键盘或用户安装的输入法均可输入中文 / 日文 / 英文，按输入法搜索键、确定键或硬件回车直接开始搜索。原有应用内遥控器键盘保留并改名「应用键盘」，手机扫码输入保留。

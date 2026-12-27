@@ -188,3 +188,36 @@ LIVE OK ranking=50 search=60 pages=1 image=57834 route=官方网页 · 本机 SO
 - **系统键盘真机证据**：通过遥控器方向键进入「搜索」并打开搜索框后，电视屏幕出现应用内的「用电视键盘搜索」对话框（EditText 获得焦点），同时弹出电视默认的 **搜狗 TV 输入法**（底部显示 9 宫格数字、QWERTY 与「搜索」键）。截图：`docs/screenshots/tv-v1.2.0-searchpage.png`（1920×1080，自电视截取）。这验证了 v1.2.0 的 IME 唤起逻辑在真实电视上工作，而不仅是在 Robolectric 中通过。
 - 设置页截图：`docs/screenshots/tv-v1.2.0-settings.png`，显示侧栏 v1.2.0、网络卡片中的「节点订阅链接 · 未解析」新行，以及已导入的 6 条线路、当前线路「导入配置」和「测试 Pixiv 连通性」成功结果（官方网页 · 导入「美国·01」HTTPS · fan.365747.xyz:443 · 493 ms）。
 - 未完成 / 未验证：① 未用实体遥控器在搜狗键盘里逐字选词并提交搜索；通过 `adb shell input text` 注入拉丁字母不能可靠驱动搜狗 TV 输入法，且注入后的画面出现了既有搜索结果，因此不把该次注入算作“电视键盘输入提交成功”。编辑器 action 的提交逻辑由 `TvImeInputDialogTest`（Robolectric）覆盖。② 没有可用的真实节点订阅 URL，因此「节点订阅链接」的电视端输入、拉取、解析结果对话框未做真机端到端验证；解析逻辑由 `SubscriptionParserTest` 覆盖。③ 订阅中 VMess/VLESS 等仍不支持直接拨号（见正文边界）。测试后将电视切回 PixiTV 首页。
+
+## 10. v1.3.0：Pixiv 账号登录 / 我的收藏与关注（2026-12-27 下午）
+
+### 实现概要
+
+- 新增账号页 `AccountController` + `page_account.xml`，侧栏新增 `navAccount`（账号）与 `ic_account`；`MainActivity.Page.ACCOUNT` 纳入页面切换、焦点、可见性、`selectedNavView()` 与设置变更 / `onNewIntent` 分发。
+- 新增 `PixivAccountClient` + `AccountStore` + `AccountParser`：OAuth2 Authorization Code + PKCE（S256）；登录 URL `https://app-api.pixiv.net/web/v1/login?...&client=pixiv-android`；token URL `https://oauth.secure.pixiv.net/auth/token`；access / refresh token 保存在私有 `pixitv_account` SharedPreferences；15 分钟 pending verifier 有效期；过期前 60s 自动 refresh；HTTP 401 时强制 refresh 一次后重试；refresh 端点 400/401 清除登录并提示重新登录；退出登录清除全部令牌与 pending。
+- `MainActivity` manifest 新增 `VIEW/DEFAULT/BROWSABLE` intent-filter：`pixiv://account/login` 与 `pixiv-inner://account/login`（host=account，pathPrefix=/login）。浏览器登录后回调由 `MainActivity.onNewIntent` / `onCreate` 的 `AccountController.handleOAuthIntent(intent)` 处理并切到账号页；浏览器未回跳时，可用「粘贴回调链接」与 `TvImeInputDialog` 手动粘贴 `pixiv://...` 链接（`extractCodeFromCallback` 支持 query 中的 code 或纯 code）。
+- `NetworkRouter.appRequest(url, accessToken, form, maxBytes)`：复用已有线路 / 重试 / HTTPS 代理桥，使用 App API 请求头（`User-Agent: PixivAndroidApp/5.0.166 ...`、`App-OS: Android`、`App-OS-Version`、`App-Version`、`X-Client-Time`、`X-Client-Hash = MD5(time+salt)`），可选 `Authorization: Bearer`，form 非空则 FormBody POST，否则 GET。既有 `fetch` 重构为统一 `execute` 执行器；浏览器 UA/Referer 行为不变。
+- 账号页三个标签：**公开收藏** `/v1/user/bookmarks/illust?restrict=public&filter=for_ios`；**私密收藏** 同接口 `restrict=private`；**关注新作** `/v2/illust/follow?restrict=public&filter=for_ios`。`HibiParser.parseAppIllustPage` 解析 `illusts[] + next_url`，复用 App API 插画对象映射。账号 API 仅走官方 app-api / oauth 域名，不使用 HibiAPI 镜像。
+- 账号页 UI：未登录说明 + 「用电视浏览器登录」/「粘贴回调链接」；登录中状态；头像（多源回退）/昵称/Pixiv ID/高级会员标记；标签 chips；5 列网格 + 自动加载更多；按 MENU 刷新；错误 / 空状态 / 重试；退出登录确认对话框；全年龄过滤在账号页同样生效；本机「收藏 / 历史」仍独立。
+- 只读，不调用收藏 / 关注 / 评论 / 点赞的写接口；OAuth 密码只在 Pixiv 官方浏览器页面输入，PixiTV 不接触密码。
+
+### 自动测试
+
+- 命令：`P:\gradlew.bat --no-daemon --offline --console=plain :app:testDebugUnitTest`（未设置 `PIXITV_LIVE_TEST` / `PIXITV_SCREENSHOT`）→ `BUILD SUCCESSFUL`。**43 项测试：39 通过、0 失败、4 跳过**（3 项 Live + 1 项 MainActivityRenderTest 需显式 env 开启）。
+- 测试明细：`AccountClientTest` 6、`NetworkRouterAppRequestTest` 1、`TvImeInputDialogTest` 2、`SubscriptionParserTest` 5、`ProxyConfigParserTest` 7、`PixivParserTest` 7、`NetworkRouterTest` 4、`HibiParserTest` 4、`LibraryStoreTest` 3 = 39 通过；LivePixivIntegrationTest 3 跳过；MainActivityRenderTest 1 跳过。测试 XML 中测试执行耗时合计约 64.4s；该轮 Gradle 报告墙钟 3h27m（测试期间电脑休眠，实际有效测试仅上述时间），不作为性能数据。
+- `AccountClientTest`（Robolectric）：OAuth `{response:{access_token,refresh_token,expires_in,user}}` 与用户字段解析；顶层 token payload / 非法 payload；持久化的 PKCE verifier + S256 challenge + login URL 查询参数；`pixiv://` / `pixiv-inner://` 回调及纯 code 提取；登录状态与 logout 清理；App API `illusts + next_url` 解析。
+- `NetworkRouterAppRequestTest`（纯 JUnit + 本机 `ServerSocket`）：验证 `appRequest` POST 的 `Authorization: Bearer`、`App-OS`、`Accept`、`User-Agent`、`X-Client-Time` 格式、`X-Client-Hash` 32 位 hex、`application/x-www-form-urlencoded` 表单与响应 Content-Type；GET 不带 Authorization。该测试曾因 Android 单测 classpath 不含 `com.sun.net.httpserver` 编译失败，改为 `ServerSocket` 实现后通过。
+- 未自动化：真实 OAuth 授权码交换（需要用户本人账号在 Pixiv 官方页面授权）、刷新请求真实端点、带 token 的真实 `user/bookmarks/illust` 与 `illust/follow` 响应；这些需在电视上由用户登录后验证。未发现自动化测试可安全代替真实授权。
+
+### v1.3.0 构建
+
+- `P:\gradlew.bat --no-daemon --offline --console=plain :app:assembleRelease` → `BUILD SUCCESSFUL in 5m 4s`。
+- APK：`app/build/outputs/apk/release/app-release.apk` / `dist/PixiTV-v1.3.0.apk`，3,304,760 字节；SHA-256 `79139f53c652892592c307f87fd142ad38296f797e6c2609803b2d6198975936`。
+- `aapt dump badging`：`com.pixitv.tv`，versionCode=5，versionName=1.3.0，minSdk 26，targetSdk 35，TV banner、leanback-launchable-activity，Wi-Fi required=false。
+- `apksigner verify --verbose --print-certs`：v2/v3 通过；签名仍为 `CN=PixiTV Release, OU=Android TV, O=PixiTV, C=CN`，RSA 4096，SHA-256 `5E:11:F5:C8:F0:C9:61:F9:BD:B9:CB:F0:34:17:EA:EA:37:E8:F4:F4:DE:05:D4:DA:D0:15:42:C1:6F:CA:59:88`；`zipalign -c 4` 通过。
+- 验证证据：`docs/verification/aapt-badging.txt`、`apksigner.txt`、`test-summary.txt`；SHA-256 以 `dist/SHA256SUMS.txt` 为准。
+
+### 真机状态
+
+- **v1.3.0 未安装到电视**（当前电视为 v1.2.0；等待用户指令后再更新）。因此电视浏览器唤起登录页、`pixiv://account/login` 回调回到 PixiTV、真实账号收藏 / 关注加载、令牌刷新与退出登录尚未在实体电视上验证。v1.3.0 的交付依据为编译 / 打包 / 签名与上述自动测试。
+- 登录与账号 API 依赖的 `app-api.pixiv.net` / `oauth.secure.pixiv.net` 不在 HibiAPI 镜像覆盖范围内；电视需通过可用的网络代理 / VPN 访问这些官方域名（v1.2.0 真机上曾验证官方网页接口经导入的 FanVPN HTTPS 节点可用，但 app-api / oauth 域名尚未单独验证）。

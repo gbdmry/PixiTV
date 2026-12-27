@@ -3,7 +3,9 @@ package com.pixitv.tv
 import android.app.Application
 import android.content.Context
 import com.pixitv.tv.data.LibraryStore
+import com.pixitv.tv.data.AccountStore
 import com.pixitv.tv.data.PixivApi
+import com.pixitv.tv.data.PixivAccountClient
 import com.pixitv.tv.data.ResponseCache
 import com.pixitv.tv.data.SettingsStore
 import com.pixitv.tv.data.SharedPreferencesStore
@@ -26,6 +28,8 @@ class AppGraph(context: Context) {
     val router = NetworkRouter(settings)
     val api = PixivApi(router, ResponseCache(File(context.cacheDir, "pixiv_json"))) { settings.snapshot() }
     val library = LibraryStore(SharedPreferencesStore(context, "pixitv_library"))
+    val accountStore = AccountStore(context)
+    val account = PixivAccountClient(router, accountStore)
     val images = ArtworkImageLoader(router, File(context.cacheDir, "pixiv_images"))
 }
 

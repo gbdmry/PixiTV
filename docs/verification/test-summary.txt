@@ -1,30 +1,42 @@
-PixiTV v1.2.0 final offline regression summary (2026-12-27, Asia/Shanghai)
+PixiTV v1.3.0 verification summary (2026-12-27, Asia/Shanghai)
 
-Final regression (no PIXITV_LIVE_TEST, no PIXITV_SCREENSHOT):
-Command: P:\gradlew.bat --no-daemon --offline --console=plain :app:testDebugUnitTest
-Result: BUILD SUCCESSFUL in 2m 6s; tests=36, failures=0, passed=32, skipped=4 (3 Live opt-in + 1 MainActivityRenderTest opt-in)
+Offline regression:
+  P:\gradlew.bat --no-daemon --offline --console=plain :app:testDebugUnitTest
+  PIXITV_LIVE_TEST / PIXITV_SCREENSHOT not set
+  Result: BUILD SUCCESSFUL; tests=43, failures=0, passed=39, skipped=4 (3 Live opt-in + 1 MainActivityRenderTest opt-in)
+  Wall time reported by Gradle: 3h27m34s because the PC suspended during the test run; XML test-execution time sums to about 64.4s.
 
-TEST-com.pixitv.tv.HibiParserTest.xml: tests=4 failures=0 skipped=0 time=0.21s
-TEST-com.pixitv.tv.LibraryStoreTest.xml: tests=3 failures=0 skipped=0 time=0.365s
-TEST-com.pixitv.tv.LivePixivIntegrationTest.xml: tests=3 failures=0 skipped=3 time=0.224s
-TEST-com.pixitv.tv.MainActivityRenderTest.xml: tests=1 failures=0 skipped=1 time=14.788s
-TEST-com.pixitv.tv.network.NetworkRouterTest.xml: tests=4 failures=0 skipped=0 time=0.013s
-TEST-com.pixitv.tv.PixivParserTest.xml: tests=7 failures=0 skipped=0 time=0.148s
-TEST-com.pixitv.tv.ProxyConfigParserTest.xml: tests=7 failures=0 skipped=0 time=0.025s
-TEST-com.pixitv.tv.SubscriptionParserTest.xml: tests=5 failures=0 skipped=0 time=0.314s
-TEST-com.pixitv.tv.TvImeInputDialogTest.xml: tests=2 failures=0 skipped=0 time=10.339s
+By class:
+  AccountClientTest              tests=6  failures=0 skipped=0
+  HibiParserTest                 tests=4  failures=0 skipped=0
+  LibraryStoreTest               tests=3  failures=0 skipped=0
+  LivePixivIntegrationTest       tests=3  failures=0 skipped=3
+  MainActivityRenderTest         tests=1  failures=0 skipped=1
+  NetworkRouterTest              tests=4  failures=0 skipped=0
+  NetworkRouterAppRequestTest    tests=1  failures=0 skipped=0
+  PixivParserTest                tests=7  failures=0 skipped=0
+  ProxyConfigParserTest          tests=7  failures=0 skipped=0
+  SubscriptionParserTest         tests=5  failures=0 skipped=0
+  TvImeInputDialogTest           tests=2  failures=0 skipped=0
 
-New tests: SubscriptionParserTest (5) covers Base64 share links, Clash YAML, JSON nodes, URL-safe base64/legacy shadowsocks, invalid content. TvImeInputDialogTest (2 Robolectric) covers system IME dialog input type/action, trimmed submit and blank validation.
+New account tests:
+  AccountClientTest (Robolectric): OAuth token envelope/user parsing, top-level payload and malformed payload, PKCE verifier + S256 challenge/login URL, pixiv:// and pixiv-inner:// callback code extraction, saved login + logout clearing, App API illusts/next_url parsing.
+  NetworkRouterAppRequestTest (plain JUnit, local ServerSocket HTTP server): appRequest POST with Bearer token, App-OS, User-Agent, X-Client-Time format, X-Client-Hash hex, form body/content-type, response content type; GET without Authorization.
 
-Network note: a v1.2.0 live attempt with PIXITV_LIVE_TEST=1 and PIXITV_LIVE_HTTPS_PROXY=fan.596189.xyz:443 failed because the local v2rayN SOCKS port 10808 was not listening on this morning, direct HibiAPI timed out inside the test worker, and the FanVPN node returned a non-HibiAPI payload at that moment. Those were environment failures, so the final v1.2.0 regression above ran without the opt-in live flag. Real-network verification from v1.1.1 (28 passed / 3 Live including HTTPS tunnel) remains recorded in docs/VERIFICATION.md section 8; v1.2.0 does not change NetworkRouter/transport code.
+Not tested automatically:
+  Real OAuth authorization-code exchange on oauth.secure.pixiv.net, real refresh, real authenticated user/bookmarks/illust and illust/follow responses. These need the user's own authorization on the TV and were not faked.
+  TV browser launch, pixiv:// intent callback and account page were not run on the physical TV for v1.3.0.
 
-Build: P:\gradlew.bat --no-daemon --offline --console=plain :app:assembleRelease -> BUILD SUCCESSFUL in 3m 55s
-APK: app/build/outputs/apk/release/app-release.apk and dist/PixiTV-v1.2.0.apk, 3,282,381 bytes
-aapt: package com.pixitv.tv versionCode=4 versionName=1.2.0, minSdk 26, targetSdk 35, TV banner present
-apksigner: v2/v3 pass; signer CN=PixiTV Release, RSA 4096, SHA-256 5e11f5c8f0c961f9bdb9cbf03417eaea37e8f4f4de05d4dad01542c16fca5988; zipalign -c 4 exit 0
-SHA-256 (dist/PixiTV-v1.2.0.apk): e0f7a4630a46a140ec8f0db4bfeaee8e19f9b8f6df968032ef30e977fa596599
+Build:
+  P:\gradlew.bat --no-daemon --offline --console=plain :app:assembleRelease -> BUILD SUCCESSFUL in 5m 4s
+  APK: app/build/outputs/apk/release/app-release.apk -> dist/PixiTV-v1.3.0.apk, 3,304,760 bytes
+  SHA-256 (APK): 79139f53c652892592c307f87fd142ad38296f797e6c2609803b2d6198975936
+  aapt: com.pixitv.tv versionCode=5 versionName=1.3.0, minSdk 26, targetSdk 35, TV banner present
+  apksigner: v2/v3 pass; signer CN=PixiTV Release, RSA 4096, SHA-256 5e11f5c8f0c961f9bdb9cbf03417eaea37e8f4f4de05d4dad01542c16fca5988
+  zipalign -c 4 exit 0
+  Source archive SHA-256 is in dist/SHA256SUMS.txt.
 
-TV update: user instructed "更新"; TV was found at new address 192.168.10.8:5555 (Toshiba_TV, Android 11). adb install -r dist/PixiTV-v1.2.0.apk -> Success at 2026-12-27 09:45:19. Before: versionCode 3 / 1.1.1. After: versionCode 4 / 1.2.0; firstInstallTime stayed 2026-12-26 18:15:16 (in-place upgrade, settings and 6 imported proxies kept); cold launch TotalTime 996ms; no FATAL EXCEPTION in recent logcat.
-TV keyboard evidence: default IME is com.sohu.inputmethod.sogou.tv/.SogouIME. On the TV search page, opening the search box displayed the app dialog "用电视键盘搜索" and the Sogou TV keyboard. Screenshot: docs/screenshots/tv-v1.2.0-searchpage.png. Settings screenshot with the v1.2.0 "节点订阅链接" row and the imported 6-line network: docs/screenshots/tv-v1.2.0-settings.png.
-Not verified on TV: full word selection/submission via the physical remote (adb input text did not reliably drive the Sogou IME) and actual subscription URL fetch/parse (no real URL was available). Those paths are covered by TvImeInputDialogTest and SubscriptionParserTest.
-Robolectric full visual flow screenshots were not regenerated for v1.2.0; docs/verification/render-test-result.xml and *-live.png screenshots remain from the v1.1.0 flow, and tv-v1.1.1.png is the v1.1.1 physical-TV screenshot. Two new TV screenshots were added for v1.2.0.
+TV state:
+  v1.3.0 was NOT installed on the user TV. The TV still runs v1.2.0 (installed 2026-12-27 09:45:19) until the user gives an update instruction.
+  Earlier screenshots tv-v1.2.0-*.png are from v1.2.0; tv-v1.1.1.png and tv-real-device.png are historical. No v1.3.0 TV screenshot exists yet.
+  The TV was offline when checked later on 2026-12-27 (192.168.10.8:5555 offline); no v1.3.0 install was attempted.

@@ -240,3 +240,41 @@ OkHttp 的 `Proxy.Type.HTTP` 只向代理发送明文 HTTP CONNECT；而 FanVPN 
   - 结果对话框最多列 12 个节点，显示格式、总节点数、`protocolSummary()` 与 warnings；有 `proxies` 时正按钮「导入可用线路」写入并切换到「导入配置」，无可用线路时仅「知道了」。
   - `AppSettings` 新增 `subscriptionUrl`、`subscriptionNodeCount`、`subscriptionUsableCount`、`subscriptionUpdatedAt`；`SettingsStore` 对应 key 为 `subscription_url`、`subscription_node_count`、`subscription_usable_count`、`subscription_updated_at`。
 - 测试：`SubscriptionParserTest` 5 项覆盖 Base64 分享链接（VMess/VLESS/Trojan/SS/Hysteria2/HTTPS）、Clash YAML（包括 `http + tls: true` 与可导入代理提取）、JSON 节点（含 FanVPN 风格 HTTPS）、URL-safe 无填充 Base64 + 旧式 Shadowsocks、非法输入。另有 `TvImeInputDialogTest` 2 项。
+
+## 13. v1.3.0：Pixiv 账号登录、账号收藏与关注
+
+### 登录协议与凭据
+
+- 使用 **OAuth 2.0 Authorization Code + PKCE（S256）**，参数来自 Pixiv Android 客户端的公开值：`client_id=MOBrBDS8blbauoSck0ZfDbtuzpyT`、`client_secret=lsACyCD94FhDUtGTXi3QzcFE2uU1hqtDaKeqrdwj`、`redirect_uri=https://app-api.pixiv.net/web/v1/users/auth/pixiv/callback`。这是社区第三方客户端通用做法，不是 Pixiv 官方授权；源码不包含任何账号密码。
+- `PixivAccountClient.createLoginUrl()`：用 `SecureRandom` 生成 64 字节随机数并 Base64URL 无填充为 verifier（86 字符），`S256 = Base64URL(SHA-256(verifier))`；把 verifier 和创建时间写入 `AccountStore`（pending），返回 `https://app-api.pixiv.net/web/v1/login?code_challenge=…&code_challenge_method=S256&client=pixiv-android`。pending 有效期 15 分钟；`completeLogin(code)` 读取并校验 pending。
+- 登录页面交给 **电视上的外部浏览器**（`Intent.ACTION_VIEW`），不在应用内嵌 WebView：这样可使用电视已安装的 Via / 飞视浏览器及其密码管理器；应用不接触密码。`MainActivity` 的 manifest 新增 `VIEW + DEFAULT + BROWSABLE` intent-filter：`pixiv://account/login` 与 `pixiv-inner://account/login`（host `account`，pathPrefix `/login`）。Pixiv 授权成功后浏览器跳该链接，`MainActivity.onNewIntent` / 冷启动 `onCreate` 调 `AccountController.handleOAuthIntent(intent)` → `completeLogin(code)`。如果浏览器未把自定义 scheme 交给应用，用户可在账号页「粘贴回调链接」用 `TvImeInputDialog` 粘贴，`extractCodeFromCallback(raw)` 从 query 或纯 code 中提取授权码。
+- Token 交换：`POST https://oauth.secure.pixiv.net/auth/token`，表单 `grant_type=authorization_code` + `code` + `code_verifier` + `client_id/client_secret` + `redirect_uri` + `include_policy=true` + `get_secure_url=true`。刷新：`grant_type=refresh_token` + 保存的 `refresh_token`（同 client 与 policy 字段）。
+- `NetworkRouter.appRequest(url, accessToken, form, maxBytes)`（v1.3.0 新增，复用现有线路 / 重试 / 代理回退）发送 App API 头：`User-Agent: PixivAndroidApp/5.0.166 (Android 11; Toshiba TV)`、`App-OS: Android`、`App-OS-Version: Android 11`、`App-Version: 5.0.166`、`Accept: application/json`、`Accept-Language`、`X-Client-Time`（UTC `yyyy-MM-dd'T'HH:mm:ss+00:00`）与 `X-Client-Hash`（`MD5(time + 28c1fdd170a5204386cb1313c7077b34f83e4aaf4aa829ce78c231e05b0bae2c)`）；带 token 时加 `Authorization: Bearer …`。`form != null` 时为 `FormBody` POST，否则 GET。
+- 既有 `NetworkRouter.fetch` 重构成通用的 `execute(maxBytes) { Request.Builder }`，保留原浏览器 UA / Referer、重试和代理回退语义；新增 `appRequest` 走同一执行器。
+- `AccountStore`：SharedPreferences 文件 `pixitv_account`（MODE_PRIVATE，`allowBackup=false`，不写日志）；字段 access_token、refresh_token、expires_at、user_id、user_name、user_avatar、is_premium、pending_verifier、pending_created_at。成功登录保存用户与 token 并清 pending；`updateTokens` 用于刷新；`logout` 清空 auth 与 pending。`isLoggedIn` 需 userId>0 且 refreshToken 非空。
+- 自动刷新：`validAccessToken()` 在 access token 缺失或距过期不足 60s 时调用 `refreshLocked()`；`authorizedGet` 若收到 HTTP 401 刷新一次后重试。刷新端点返回 HTTP 400/401 时清除 auth 并抛 `PixivAccountException("Pixiv 登录已过期…")`；网络类错误不清除 token。`tokenRequest` 将 HTTP 400/401 映射为授权失败中文提示，其余为网络提示。
+
+### App API 数据
+
+- 我的公开收藏：`GET https://app-api.pixiv.net/v1/user/bookmarks/illust?user_id=<own>&restrict=public&filter=for_ios`
+- 我的私密收藏：同接口 `restrict=private`
+- 关注新作：`GET https://app-api.pixiv.net/v2/illust/follow?restrict=public&filter=for_ios`（已关注画师的新作品；不是关注画师列表）
+- 每页响应 `{ illusts: [...], next_url: ... }`；`HibiParser.parseAppIllustPage(raw)` 复用 `parseIllustObject`（App API 与 HibiAPI 插画对象字段兼容）返回 `List<ArtworkSummary>` + `next_url`。`PixivAccountClient.fetchPage(tab, nextUrl)` 首次使用相应首地址、之后直接使用服务端 `next_url`（相对路径补成 `https://app-api.pixiv.net/...`），返回 `AccountIllustPage(works, nextUrl)`。
+- 账号 API 仅走官方 `app-api.pixiv.net` / `oauth.secure.pixiv.net`，不使用 HibiAPI web 镜像；因此账号页/登录需要当前代理或 VPN 能访问这些域名（HibiAPI 镜像可用并不足够）。
+- 只读：目前不调用 bookmark add/delete、follow add/delete、comment、like 等写接口。
+
+### UI 结构
+
+- `MainActivity.Page` 新增 `ACCOUNT`，侧栏新增 `navAccount`（`ic_account`），`pageHost` include `page_account.xml`；`applyPageVisibility` / `updateNavSelection` / `selectedNavView` / `onSettingsChanged` / `onNewIntent` 全部覆盖账号页。`onNewIntent` 先调用 `accountController.handleOAuthIntent(intent)`，返回 true 时切到账号页；`onCreate` 在正常初始化后同样处理冷启动收到的回调 intent。
+- `AccountController` 状态：
+  - 未登录：显示 `accountLoggedOut` 说明 + 「用电视浏览器登录」/「粘贴回调链接」按钮；`loggingIn` 时隐藏按钮并显示“正在完成 Pixiv 登录…”，失败显示中文原因（授权被拒、授权码过期、无浏览器、网络失败、响应异常等）。
+  - 已登录：`accountProfile` 显示头像（`ArtworkImageLoader` 加图片源回退）、昵称、`Pixiv ID · 高级会员(可选) · 当前标签描述`；`accountTabs` 用 `makeChip` 创建 公开收藏 / 私密收藏 / 关注新作；`accountGrid` 5 列 `ArtworkAdapter`，滚动到底自动加载 `next_url`；`accountStatus` 显示「标签 · 已加载 N 件 · 已全部加载」或错误。
+  - 错误处理：未登录 / 过期 → 回未登录状态显示错误；已登录请求失败 → `accountError` 文案 + 重试按钮；空结果按标签给出不同中文提示（含全年龄过滤说明）；`onSettingsChanged` 应用 `onlySafe` 过滤并重绘、更新头像图片源。
+  - MENU：已登录且页面可见时重新加载当前标签；退出登录：AlertDialog 确认，取消进行中的登录/加载协程，调用 `graph.account.logout()` 清 token 并 reset 页面。`onHidden` 不取消已发出的 OAuth 回调处理。
+- `AppGraph` 新增 `accountStore = AccountStore(context)` 与 `account = PixivAccountClient(router, accountStore)`。
+
+### 测试与边界
+
+- `AccountClientTest`（6 项，Robolectric）：token response envelope 与用户字段解析、顶层 token payload / 非法 payload、PKCE URL 与 verifier / S256 校验、`pixiv://` / `pixiv-inner://` / 纯 code 提取、登录后 logout 清除 token、App API `illusts + next_url` 解析。
+- `NetworkRouterAppRequestTest`（1 项，纯 JUnit 本地 `ServerSocket` HTTP echo）：验证 `appRequest` 的 POST 表单、Bearer、App-OS、User-Agent、`X-Client-Time`、`X-Client-Hash`、Content-Type、响应 contentType，以及 GET 不带 Authorization。
+- 未在自动化中执行真实 OAuth 授权（需要用户本人的 Pixiv 账号授权，自动化不应代替用户）；实际登录回调与账号 API 需要用户电视上验证。v1.3.0 尚未安装到电视（当前为 v1.2.0）。

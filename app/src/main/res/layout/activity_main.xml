@@ -72,6 +72,11 @@
                 <TextView style="@style/PixiNavLabel" android:text="历史" />
             </LinearLayout>
 
+            <LinearLayout android:id="@+id/navAccount" style="@style/PixiNavItem">
+                <ImageView style="@style/PixiNavIcon" android:src="@drawable/ic_account" />
+                <TextView style="@style/PixiNavLabel" android:text="账号" />
+            </LinearLayout>
+
             <LinearLayout android:id="@+id/navSettings" style="@style/PixiNavItem">
                 <ImageView style="@style/PixiNavIcon" android:src="@drawable/ic_settings" />
                 <TextView style="@style/PixiNavLabel" android:text="设置" />
@@ -121,6 +126,10 @@
         <include
             android:id="@+id/historyPage"
             layout="@layout/page_library" />
+
+        <include
+            android:id="@+id/accountPage"
+            layout="@layout/page_account" />
 
         <include
             android:id="@+id/settingsPage"

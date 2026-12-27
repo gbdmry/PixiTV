@@ -13,10 +13,16 @@ import java.net.Socket
 import java.net.SocketTimeoutException
 import java.net.URI
 import java.net.UnknownHostException
+import java.security.MessageDigest
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLException
 import okhttp3.ConnectionPool
+import okhttp3.FormBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
@@ -100,7 +106,47 @@ class NetworkRouter(private val settingsProvider: () -> AppSettings) {
     fun getImage(url: String, maxBytes: Long = 48L * 1024 * 1024): FetchResult =
         fetch(url, PIXIV_REFERER, "image/avif,image/webp,image/apng,image/*,*/*;q=0.8", maxBytes)
 
-    fun fetch(url: String, referer: String, accept: String, maxBytes: Long): FetchResult {
+    /**
+     * 调用 Pixiv App API（app-api.pixiv.net）或 OAuth 端点（oauth.secure.pixiv.net）。
+     * 使用 Android App 的请求头与可选的 Bearer access token；form != null 时以 POST 发送表单。
+     */
+    fun appRequest(
+        url: String,
+        accessToken: String? = null,
+        form: Map<String, String>? = null,
+        maxBytes: Long = 8L * 1024 * 1024,
+    ): FetchResult = execute(maxBytes) {
+        val builder = Request.Builder()
+            .url(url)
+            .header("User-Agent", APP_USER_AGENT)
+            .header("Accept", "application/json")
+            .header("Accept-Language", "zh-CN,zh;q=0.9,ja;q=0.8,en;q=0.6")
+            .header("App-OS", "Android")
+            .header("App-OS-Version", "Android 11")
+            .header("App-Version", "5.0.166")
+        val clientTime = appClientTime()
+        builder.header("X-Client-Time", clientTime)
+        builder.header("X-Client-Hash", md5Hex(clientTime + APP_HASH_SALT))
+        if (accessToken != null) builder.header("Authorization", "Bearer $accessToken")
+        if (form != null) {
+            val body = FormBody.Builder()
+            form.forEach { (key, value) -> body.add(key, value) }
+            builder.post(body.build())
+        }
+        builder
+    }
+
+    fun fetch(url: String, referer: String, accept: String, maxBytes: Long): FetchResult = execute(maxBytes) {
+        val builder = Request.Builder()
+            .url(url)
+            .header("User-Agent", USER_AGENT)
+            .header("Accept", accept)
+            .header("Accept-Language", "zh-CN,zh;q=0.9,ja;q=0.8,en;q=0.6")
+        if (referer.isNotBlank()) builder.header("Referer", referer)
+        builder
+    }
+
+    private fun execute(maxBytes: Long, requestFactory: () -> Request.Builder): FetchResult {
         val candidates = routesFor()
         var lastFailure: PixivException? = null
         for (route in candidates) {
@@ -109,7 +155,7 @@ class NetworkRouter(private val settingsProvider: () -> AppSettings) {
             for (attempt in 1..attempts) {
                 val startedAt = System.nanoTime()
                 try {
-                    val result = requestOnce(route, url, referer, accept, maxBytes)
+                    val result = requestOnce(route, requestFactory(), maxBytes)
                     return FetchResult(
                         bytes = result.first,
                         route = route.label,
@@ -150,17 +196,9 @@ class NetworkRouter(private val settingsProvider: () -> AppSettings) {
 
     private fun requestOnce(
         route: RouteSpec,
-        url: String,
-        referer: String,
-        accept: String,
+        builder: Request.Builder,
         maxBytes: Long,
     ): Pair<ByteArray, String?> {
-        val builder = Request.Builder()
-            .url(url)
-            .header("User-Agent", USER_AGENT)
-            .header("Accept", accept)
-            .header("Accept-Language", "zh-CN,zh;q=0.9,ja;q=0.8,en;q=0.6")
-        if (referer.isNotBlank()) builder.header("Referer", referer)
         clients.getOrPut(route) { buildClient(route) }.newCall(builder.build()).execute().use { response ->
             if (!response.isSuccessful) throw HttpFailure(response.code)
             val body = response.body ?: throw IOException("响应正文为空")
@@ -247,12 +285,23 @@ class NetworkRouter(private val settingsProvider: () -> AppSettings) {
         }
     }
 
+    private fun appClientTime(): String =
+        SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'+00:00'", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }.format(Date())
+
+    private fun md5Hex(text: String): String =
+        MessageDigest.getInstance("MD5").digest(text.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+
     companion object {
         const val LOCAL_HOST = "127.0.0.1"
         const val LOCAL_PORT = 10808
         const val PIXIV_REFERER = "https://www.pixiv.net/"
         private const val USER_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+        private const val APP_USER_AGENT = "PixivAndroidApp/5.0.166 (Android 11; Toshiba TV)"
+        private const val APP_HASH_SALT = "28c1fdd170a5204386cb1313c7077b34f83e4aaf4aa829ce78c231e05b0bae2c"
 
         /**
          * 支持 socks5://host:port、socks5h://host:port、http://host:port 与 host:port。

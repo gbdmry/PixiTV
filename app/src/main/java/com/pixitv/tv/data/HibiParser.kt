@@ -59,6 +59,19 @@ object HibiParser {
         return IllustPayload(summary, authorWorks = emptyList())
     }
 
+    /**
+     * 解析 App API 的插画列表响应（我的收藏 / 关注新作等）：`illusts[]` + `next_url`。
+     * App API 与 HibiAPI 的插画对象字段形状一致，复用同一套映射。
+     */
+    fun parseAppIllustPage(raw: String): Pair<List<ArtworkSummary>, String?> {
+        val root = parseObject(raw, "Pixiv App API")
+        val works = (root["illusts"] as? JsonArray)?.mapNotNull { element ->
+            (element as? JsonObject)?.let { parseIllustObject(it) }
+        }.orEmpty()
+        val next = root.string("next_url").takeIf { it.isNotBlank() }
+        return works to next
+    }
+
     fun parsePages(raw: String): List<ArtworkPage> {
         val root = parseObject(raw, "HibiAPI 分页")
         val work = (root["illust"] as? JsonObject) ?: root

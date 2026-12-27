@@ -15,7 +15,7 @@ import com.pixitv.tv.ui.PageController
 import com.pixitv.tv.ui.PixiActivity
 
 class MainActivity : PixiActivity() {
-    enum class Page { HOME, RANKING, SEARCH, FAVORITES, HISTORY, SETTINGS }
+    enum class Page { HOME, RANKING, SEARCH, FAVORITES, HISTORY, ACCOUNT, SETTINGS }
 
     lateinit var binding: ActivityMainBinding
         private set
@@ -24,6 +24,7 @@ class MainActivity : PixiActivity() {
     private lateinit var searchController: SearchController
     private lateinit var favoritesController: LibraryController
     private lateinit var historyController: LibraryController
+    private lateinit var accountController: AccountController
     private lateinit var settingsController: SettingsController
     private val controllers = mutableMapOf<Page, PageController>()
     private var lastBackAt = 0L
@@ -45,6 +46,7 @@ class MainActivity : PixiActivity() {
         searchController = SearchController(this, binding.searchPage, appGraph)
         favoritesController = LibraryController(this, binding.favoritesPage, appGraph, favorites = true)
         historyController = LibraryController(this, binding.historyPage, appGraph, favorites = false)
+        accountController = AccountController(this, binding.accountPage, appGraph)
         settingsController = SettingsController(this, binding.settingsPage, appGraph) {
             proxyFilePicker.launch(arrayOf("*/*"))
         }
@@ -53,6 +55,7 @@ class MainActivity : PixiActivity() {
         controllers[Page.SEARCH] = searchController
         controllers[Page.FAVORITES] = favoritesController
         controllers[Page.HISTORY] = historyController
+        controllers[Page.ACCOUNT] = accountController
         controllers[Page.SETTINGS] = settingsController
 
         binding.versionLabel.text = "v${BuildConfig.VERSION_NAME}"
@@ -61,6 +64,7 @@ class MainActivity : PixiActivity() {
         binding.navSearch.setOnClickListener { selectPage(Page.SEARCH, focusNav = true) }
         binding.navFavorites.setOnClickListener { selectPage(Page.FAVORITES, focusNav = true) }
         binding.navHistory.setOnClickListener { selectPage(Page.HISTORY, focusNav = true) }
+        binding.navAccount.setOnClickListener { selectPage(Page.ACCOUNT, focusNav = true) }
         binding.navSettings.setOnClickListener { selectPage(Page.SETTINGS, focusNav = true) }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -75,6 +79,9 @@ class MainActivity : PixiActivity() {
         binding.navHome.requestFocus()
         binding.root.post { if (currentFocus == null) binding.navHome.requestFocus() }
         homeController.onShown()
+        if (accountController.handleOAuthIntent(intent)) {
+            switchTo(Page.ACCOUNT, focusNav = true)
+        }
     }
 
     fun openArtwork(artwork: ArtworkSummary) {
@@ -109,6 +116,7 @@ class MainActivity : PixiActivity() {
         Page.SEARCH -> binding.navSearch
         Page.FAVORITES -> binding.navFavorites
         Page.HISTORY -> binding.navHistory
+        Page.ACCOUNT -> binding.navAccount
         Page.SETTINGS -> binding.navSettings
     }
 
@@ -138,6 +146,10 @@ class MainActivity : PixiActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (accountController.handleOAuthIntent(intent)) {
+            switchTo(Page.ACCOUNT, focusNav = true)
+            return
+        }
         selectPage(Page.HOME, focusNav = true)
     }
 
@@ -182,6 +194,7 @@ class MainActivity : PixiActivity() {
         binding.searchPage.root.visibility = if (currentPage == Page.SEARCH) View.VISIBLE else View.GONE
         binding.favoritesPage.root.visibility = if (currentPage == Page.FAVORITES) View.VISIBLE else View.GONE
         binding.historyPage.root.visibility = if (currentPage == Page.HISTORY) View.VISIBLE else View.GONE
+        binding.accountPage.root.visibility = if (currentPage == Page.ACCOUNT) View.VISIBLE else View.GONE
         binding.settingsPage.root.visibility = if (currentPage == Page.SETTINGS) View.VISIBLE else View.GONE
     }
 
@@ -191,6 +204,7 @@ class MainActivity : PixiActivity() {
         binding.navSearch.isSelected = currentPage == Page.SEARCH
         binding.navFavorites.isSelected = currentPage == Page.FAVORITES
         binding.navHistory.isSelected = currentPage == Page.HISTORY
+        binding.navAccount.isSelected = currentPage == Page.ACCOUNT
         binding.navSettings.isSelected = currentPage == Page.SETTINGS
     }
 
