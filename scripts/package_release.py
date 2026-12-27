@@ -9,7 +9,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "1.1.1"
+VERSION = "1.2.0"
 APK_SOURCE = ROOT / "app" / "build" / "outputs" / "apk" / "release" / "app-release.apk"
 DIST = ROOT / "dist"
 APK_NAME = f"PixiTV-v{VERSION}.apk"

@@ -2,10 +2,10 @@
   <img src="docs/tv-banner.png" alt="PixiTV — 把喜欢的画，放大到客厅" width="640" />
   <h1>PixiTV</h1>
   <p><strong>为 Android TV 与电视盒子打造的第三方 Pixiv 大屏客户端</strong></p>
-  <p>遥控器优先 · 排行榜发现 · 大图鉴赏 1.6× / 2.4× 缩放 · 本地收藏与历史 · 可导入代理配置 · API / 图片镜像</p>
+  <p>遥控器优先 · 电视键盘搜索 · 排行榜发现 · 大图鉴赏 1.6× / 2.4× 缩放 · 本地收藏与历史 · 可导入代理配置 / 节点订阅链接 · API / 图片镜像</p>
   <p>
     <img alt="Android TV 8.0+" src="https://img.shields.io/badge/Android%20TV-8.0%2B-0096FA" />
-    <img alt="version 1.1.1" src="https://img.shields.io/badge/version-1.1.1-0096FA" />
+    <img alt="version 1.2.0" src="https://img.shields.io/badge/version-1.2.0-0096FA" />
     <img alt="MIT" src="https://img.shields.io/badge/license-MIT-0096FA" />
   </p>
   <p><a href="https://github.com/gbdmry/PixiTV/releases/latest"><strong>下载最新 Release</strong></a> · <a href="https://github.com/gbdmry/PixiTV">GitHub 源码</a></p>
@@ -27,13 +27,14 @@ PixiTV 把 Pixiv 的插画 / 漫画浏览做成了一张“客厅大屏片单”
 | --- | --- |
 | **发现** | 今日热榜第 1 名大图 Hero；今日热门 / 本周人气 / 本月精选 / 新人推荐四行横向 TV 卡片；支持 MENU 刷新与离线缓存标记 |
 | **排行** | 日榜 / 周榜 / 月榜 / 新人榜；5 列竖屏画廊；自动翻页加载更多（`←` 返回筛选标签） |
-| **搜索** | 热门标签一键搜索；遥控器屏幕键盘（英文、数字、常见符号）；手机扫码输入（中文 / 日文）；5 列结果网格与自动翻页 |
+| **搜索** | 热门标签一键搜索；点击搜索框唤起 **电视系统键盘（输入法）**，支持中文 / 日文；保留应用内遥控键盘（英文、数字、常见符号）；手机扫码输入；5 列结果网格与自动翻页 |
 | **作品详情** | 大图预览、标题、作者、发布时间、统计、标签、简介；本地收藏；同作者作品横向片单（官方数据源来自详情响应内嵌摘要） |
 | **全屏鉴赏** | 适合屏幕 / 1.6× / 2.4× 三档缩放；放大后方向键平移；多页作品左右翻页；信息自动隐藏；原图失败自动回退标准高清 |
 | **我的片单** | 收藏、历史全部保存在电视本地；历史记录最后看到的页码；可单独清空 |
 | **代理配置导入** | 从电视文件选择器导入 `.json` / Clash YAML / `.txt` 中的 HTTP、HTTPS、SOCKS5 线路；识别 FanVPN 解密后的 `nodes` JSON；预览后应用为「导入配置」，最多 8 条按文件顺序回退 |
+| **节点订阅链接** | 在设置中输入 `https://` 订阅链接并拉取解析：Base64 节点列表、分享链接（VMess / VLESS / Trojan / Shadowsocks / Hysteria2 等）、Clash YAML、节点 JSON；展示节点与协议统计；其中 HTTP / HTTPS / SOCKS5 可直接导入使用 |
 | **Pixiv 镜像源** | **数据源**：官方网页接口 + HibiAPI 公共镜像（智能 / 官方 / HibiAPI 镜像）；**图片源**：i.pximg.net 官方 + i.pixiv.re / i.pixiv.nl / i.pixiv.cat 路径镜像，可自动回退或手动优先 |
-| **设置** | 智能 / 直连 / 本机 SOCKS5 10808 / 自定义 / 导入配置；数据源与图片源选择；连通性测试；仅显示全年龄内容；优先加载原图；清除图片缓存；关于 |
+| **设置** | 智能 / 直连 / 本机 SOCKS5 10808 / 自定义 / 导入配置；节点订阅链接；数据源与图片源选择；连通性测试；仅显示全年龄内容；优先加载原图；清除图片缓存；关于 |
 | **网络韧性** | 代理握手抖动时自动重试；线路候选与镜像源回退；官方数据源失败后 3 分钟自动优先 HibiAPI 镜像；JSON 缓存与旧缓存降级；图片内存 LRU + 磁盘缓存 |
 
 ### 当前版本明确未做
@@ -43,7 +44,7 @@ PixiTV 把 Pixiv 的插画 / 漫画浏览做成了一张“客厅大屏片单”
 - **Ugoira 动图播放**：动图与普通作品一样以封面静帧展示（详情里会标注“动图”）。
 - **下载 / 导出 / 幻灯片自动轮播**：当前版本专注浏览与鉴赏。
 - **内置 VPN 或翻墙节点**：PixiTV 只使用系统 VPN 或本机 / 局域网已有 HTTP / HTTPS / SOCKS5 代理，不携带任何节点、订阅或私钥配置；代理配置文件只在本机解析。
-- **运行 VMess / VLESS / Trojan / Shadowsocks 等隧道协议**：这类节点无法被 PixiTV 直接使用；导入器会识别并给出提示，请先在 v2rayNG、v2vpn 或 Clash 等应用中运行它们，再导入代理应用的本地 HTTP / SOCKS5 端口。
+- **直接使用 VMess / VLESS / Trojan / Shadowsocks 等隧道协议联网**：节点订阅解析器可以**读取并展示**这些节点及其协议类型，但它们无法被 PixiTV 当前网络层直接拨号；只有订阅里的 HTTP / HTTPS / SOCKS5 线路可以导入并生效。要使用其它协议，请继续使用 v2rayNG、v2vpn 或 Clash 等 VPN 应用，再导入其本地 HTTP / SOCKS5 端口。
 
 ## 代理配置文件导入
 
@@ -65,6 +66,20 @@ PixiTV 把 Pixiv 的插画 / 漫画浏览做成了一张“客厅大屏片单”
 - 需要用户名 / 密码的线路会被跳过（当前协议实现不带代理认证）。
 - 文件最大 256K 字符（原始文件 1 MB 上限）；读取和解析完全在电视本地完成，不上传文件内容。
 - 示例文件里的地址是占位示例，请换成你自己的代理。
+
+## 节点订阅链接解析
+
+打开 **设置 → 节点订阅链接**，点击后用 **电视键盘 / 输入法** 粘贴或输入 `https://` 开头的订阅链接，再点「获取并解析」。PixiTV 会用当前网络线路拉取订阅内容，在本机解析并显示：
+
+- 可识别的订阅格式：**Base64 编码的节点链接列表**、明文分享链接（每行一个）、**Clash / Mihomo YAML**（`proxies:` 列表）、节点 JSON（`proxies` / `servers` / `nodes` / `outbounds` / `endpoints`）
+- 可解析的分享链接：`vmess://`、`vless://`、`trojan://`、`ss://`、`ssr://`、`hysteria://`、`hysteria2://` / `hy2://`、`tuic://`、`wireguard://` / `wg://`，以及 HTTP / HTTPS / SOCKS5 节点
+- 解析结果对话框显示格式、节点数量、各协议数量与最多前 12 个节点列表；设置页会保存上次链接及“节点数 · 可用数”
+
+**重要边界**：解析 ≠ 可以直接联网。PixiTV 的网络层目前只直接支持 **HTTP / HTTPS / SOCKS5** 代理；订阅里的这些线路会在解析后通过「导入可用线路」按钮保存并启用为「导入配置」（最多 8 条）。VMess / VLESS / Trojan / Shadowsocks / Hysteria2 / TUIC / WireGuard 等隧道协议目前只解析和展示，不能直接用于 PixiTV 浏览；要使用它们，请继续使用 v2rayNG / Clash 等 VPN 应用，或希望后续接入 sing-box / Xray 类代理内核的话再扩展。
+
+订阅 URL 需要是 `https://`；为避免中间人篡改，应用不接受 `http://` 订阅链接。订阅链接只保存在本机设置；拉取时使用当前代理 / 数据源线路，不使用 PixiTV 账号，也不会上传到 GitHub。订阅内容最多 512K 字符、最多展示 300 个节点；重复节点会去重。`Base64` 支持 URL-safe 与无填充格式、UTF-8 中文节点名。
+
+> 失败时先确认链接在浏览器能打开且未过期（部分“机场”订阅需要已启用的 Token）。如果当前网络代理本身不可用，获取订阅也会失败；可在 **设置 → 网络代理** 临时切换为「直连」或用系统 VPN 后再试。
 
 ## Pixiv 镜像源
 
@@ -109,6 +124,8 @@ PixiTV 把 Pixiv 的插画 / 漫画浏览做成了一张“客厅大屏片单”
 
 **v1.1.1 已于 2026-12-26 20:27 按用户指令覆盖安装到同一台电视**：`adb install -r` 成功，`versionCode=3` / `versionName=1.1.1`；`firstInstallTime` 保持 18:15:16，说明是原地升级、本地数据保留；冷启动 TotalTime 1188ms，未发现崩溃。真机截图见 [tv-v1.1.1.png](docs/screenshots/tv-v1.1.1.png)，已显示 v1.1.1 设置页与新增选项。真机侧未覆盖：通过电视文件选择器实际导入文件、用 FanVPN 节点连接、Pixiv 内容加载。
 
+**v1.2.0 尚未安装到电视**：当前电视上运行的是 v1.1.1；等待用户指令后再覆盖更新并做真机验证。
+
 ## 网络：直连、v2rayNG 与自定义代理
 
 Pixiv 在中国大陆通常无法直连。开发与验证时，本机已安装的 **v2rayN** 正在提供 `127.0.0.1:10808` 本地 SOCKS/HTTP 入口，我通过它完成了真实排行榜、搜索、详情、分页与图片下载验证（见 [验证记录](docs/VERIFICATION.md)）；过程中 v2rayN 线路偶尔出现 TLS 握手失败，PixiTV 的网络层对此做了自动重试。用户提到的 **FanVPN 浏览器扩展**无需使用；若以后 v2rayN 不可用，可用它作为电脑浏览器侧的备用入口，但它不是 Android TV 的 `VpnService`，不能替代电视端网络。
@@ -127,10 +144,10 @@ Pixiv 在中国大陆通常无法直连。开发与验证时，本机已安装�
 
 系统要求：**Android 8.0+（API 26+）**、横屏；支持 Android TV、电视盒子、带遥控器的智能电视，也可用鼠标 / 手指导航。
 
-1. 从 [GitHub Releases](https://github.com/gbdmry/PixiTV/releases/latest) 下载发布包 `PixiTV-v1.1.1.apk`，复制到 U 盘后在电视文件管理器安装；或
-2. `adb connect <电视IP>:5555` 后执行 `adb install -r PixiTV-v1.1.1.apk`。
+1. 从 [GitHub Releases](https://github.com/gbdmry/PixiTV/releases/latest) 下载发布包 `PixiTV-v1.2.0.apk`，复制到 U 盘后在电视文件管理器安装；或
+2. `adb connect <电视IP>:5555` 后执行 `adb install -r PixiTV-v1.2.0.apk`。
 
-首次启动请在电视上允许“安装未知来源应用”。当前发布 APK 使用 **PixiTV 专用发布密钥**签名（RSA 4096，证书 `CN=PixiTV Release`），不再与 MYKS 共用演示密钥。已经装有 v1.0.0 或 v1.1.0 正式签名版的设备可以直接覆盖安装 v1.1.1（同一密钥、versionCode 3，数据保留）；如果你此前安装过早期演示签名包，需要先卸载旧包再安装本包（Android 不允许不同签名的同名包覆盖安装，本机收藏与历史会被清除）。详见 [发布说明](docs/RELEASING.md)。
+首次启动请在电视上允许“安装未知来源应用”。当前发布 APK 使用 **PixiTV 专用发布密钥**签名（RSA 4096，证书 `CN=PixiTV Release`），不再与 MYKS 共用演示密钥。已经装有 v1.0.0、v1.1.0 或 v1.1.1 正式签名版的设备可以直接覆盖安装 v1.2.0（同一密钥、versionCode 4，数据保留）；如果你此前安装过早期演示签名包，需要先卸载旧包再安装本包（Android 不允许不同签名的同名包覆盖安装，本机收藏与历史会被清除）。详见 [发布说明](docs/RELEASING.md)。
 
 ## 遥控器操作
 
@@ -140,7 +157,9 @@ Pixiv 在中国大陆通常无法直连。开发与验证时，本机已安装�
 | 内容区 | 返回 | 先把焦点收回到当前选中的侧栏项；已在侧栏时第一次提示“再按一次返回键退出”，2 秒内再按退出 |
 | 首页 | 方向键、OK | Hero 与四行片单切换；OK 打开作品详情；行尾“查看全部”进入对应榜单 |
 | 首页 / 榜单 / 搜索结果 | MENU 或设置键 | 强制刷新当前页（重新请求 Pixiv，不读取新鲜缓存） |
-| 搜索框 / 屏幕键盘 | OK | 打开屏幕键盘；字母数字直接输入，「搜索」开始检索，「删除 / 清空 / 关闭」按需操作 |
+| 应用键盘 | OK | 打开应用内的遥控器屏幕键盘；字母数字直接输入，「搜索」开始检索，「删除 / 清空 / 关闭」按需操作 |
+| 搜索框 / 电视键盘 | OK | 点击搜索框或「电视键盘」按钮，弹出电视当前输入法（中文 / 日文 / 英文均可）；按输入法上的搜索键或回车直接搜索 |
+| 应用键盘 | OK | 不启用系统输入法时，使用原有的应用内遥控器键盘（英文、数字、常见符号） |
 | 搜索页 | 手机输入 | 打开局域网二维码面板；手机扫码后输入中文 / 日文关键词，发送即搜索；返回键关闭面板 |
 | 作品详情 | 方向键、OK | 开始鉴赏 / 收藏 / 跳到同作者作品；返回退出详情 |
 | 全屏鉴赏 | 左右（未放大时） | 上一页 / 下一页（多页作品）；MEDIA_NEXT / PAGE_DOWN 也可翻页 |
@@ -171,8 +190,8 @@ $env:ANDROID_HOME = 'C:\path\to\Android\Sdk'
 
 ### 测试与 Robolectric 截图
 
-- 普通单测：`.\gradlew.bat :app:testDebugUnitTest`（默认可离线运行；真实网络用例会自动跳过）。v1.1.1 有 **25 项常规单测**：官方 / HibiAPI 响应解析、代理配置 TXT / JSON / FanVPN / Clash YAML、HTTPS 隧道线路映射、图片镜像顺序、本地片库。
-- 真实接口联调：设置环境变量 `PIXITV_LIVE_TEST=1` 后运行测试，共 **3 项**：① 通过本机 `127.0.0.1:10808` 的 v2rayN 访问真实官方 Pixiv 排行 / 搜索 / 详情 / 分页 / 图片；② **无代理直连** HibiAPI 排行 / 搜索 / 详情 / 分页 / 诊断 + `i.pixiv.re` 图片镜像，并验证 AUTO 官方失败时回退镜像；③ 通过 HTTPS 本地 TLS 隧道访问 FanVPN 节点代理 HibiAPI（需额外设置 `PIXITV_LIVE_HTTPS_PROXY=host:port`，未设置时该用例跳过）。v1.1.1 最终测试 **28 项通过**，1 项需显式开启的 Robolectric 截图用例在联合测试中跳过。
+- 普通单测：`.\gradlew.bat :app:testDebugUnitTest`（默认可离线运行；真实网络用例会自动跳过）。v1.2.0 有 **32 项常规单测**：官方 / HibiAPI 响应解析、代理配置 TXT / JSON / FanVPN / Clash YAML、HTTPS 隧道线路映射、图片镜像顺序、本地片库，以及新增的 `SubscriptionParserTest`（5 项节点订阅解析）和 `TvImeInputDialogTest`（2 项 Robolectric 系统键盘对话框）。
+- 真实接口联调：设置环境变量 `PIXITV_LIVE_TEST=1` 后运行测试，共 **3 项**：① 通过本机 `127.0.0.1:10808` 的 v2rayN 访问真实官方 Pixiv 排行 / 搜索 / 详情 / 分页 / 图片；② **无代理直连** HibiAPI 排行 / 搜索 / 详情 / 分页 / 诊断 + `i.pixiv.re` 图片镜像，并验证 AUTO 官方失败时回退镜像；③ 通过 HTTPS 本地 TLS 隧道访问 FanVPN 节点代理 HibiAPI（需额外设置 `PIXITV_LIVE_HTTPS_PROXY=host:port`，未设置时该用例跳过）。v1.1.1 曾以真实网络运行通过（3 项 Live，见验证记录 §8）；v1.2.0 最终回归时本机 v2rayN 未运行、公共镜像偶发超时，因此以**不依赖真实网络**的回归为准：**32 项常规单测全部通过，3 项 Live + 1 项 Robolectric 截图流程用例按开关跳过**。
 - 全流程截图：设置 `PIXITV_SCREENSHOT=1`、`PIXITV_TEST_PROXY=127.0.0.1:10808`，运行 `:app:testDebugUnitTest --tests com.pixitv.tv.MainActivityRenderTest`。测试会依次打开首页、榜单、搜索、设置、收藏、详情与全屏鉴赏，并把 1920×1080 截图写到 `docs/screenshots/`。
 
 **Windows 中文路径提示**：Java 21 在 Windows 下可能按本地编码读取 Gradle 的测试 `@argfile`，导致项目路径包含中文时单测报 `ClassNotFoundException`。可将项目映射到纯 ASCII 盘符后运行测试：
@@ -198,14 +217,15 @@ PixiTV/
 │   ├── MainActivity.kt          # 侧栏、页面切换、统一返回 / MENU 语义
 │   ├── HomeController.kt        # Hero + 四行横向片单
 │   ├── RankingController.kt     # 模式标签 + 5 列排行网格 + 翻页
-│   ├── SearchController.kt      # 热门标签、屏幕键盘、手机二维码、搜索翻页
+│   ├── SearchController.kt      # 热门标签、电视键盘 / 应用键盘、手机二维码、搜索翻页
 │   ├── DetailActivity.kt        # 作品详情与同作者片单
 │   ├── ViewerActivity.kt        # 全屏鉴赏与遥控器键位
-│   ├── SettingsController.kt    # 代理、过滤、原图、清缓存、连通性测试
+│   ├── SettingsController.kt    # 代理、订阅链接解析、过滤、原图、清缓存、连通性测试
 │   ├── LibraryController.kt     # 本地收藏 / 历史
 │   ├── PhoneSearch.kt           # 局域网一次性二维码输入服务
 │   ├── TvKeyboardDialog.kt      # 遥控器屏幕键盘
-│   ├── data/                    # 模型、PixivParser、HibiParser、ProxyConfigParser、PixivApi、缓存、设置、LibraryStore
+│   ├── TvImeInputDialog.kt      # 电视系统输入法输入对话框
+│   ├── data/                    # 模型、PixivParser、HibiParser、ProxyConfigParser、SubscriptionParser、PixivApi、缓存、设置、LibraryStore
 │   ├── network/                 # NetworkRouter（线路、重试、SOCKS/HTTP/HTTPS 代理）、HttpsProxyBridge（本地 TLS 隧道）
 │   ├── image/                   # ArtworkImageLoader（多源回退 + LRU/磁盘缓存）、ImageSourceResolver
 │   └── ui/                      # 卡片 Adapter、ZoomImageView、通用 UI 工具

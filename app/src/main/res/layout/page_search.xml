@@ -96,10 +96,22 @@
                     android:fontFamily="sans-serif-medium"
                     android:includeFontPadding="false"
                     android:maxLines="1"
-                    android:text="按 OK 输入关键词"
+                    android:text="按 OK 用电视键盘输入关键词"
                     android:textColor="@color/text_primary"
                     android:textSize="15sp" />
             </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvKeyboardToggle"
+                style="@style/PixiActionSecondary"
+                android:layout_width="wrap_content"
+                android:layout_height="46dp"
+                android:layout_marginStart="8dp"
+                android:minWidth="0dp"
+                android:paddingStart="15dp"
+                android:paddingEnd="15dp"
+                android:text="电视键盘"
+                android:textSize="13sp" />
 
             <TextView
                 android:id="@+id/keyboardToggle"
@@ -110,7 +122,7 @@
                 android:minWidth="0dp"
                 android:paddingStart="15dp"
                 android:paddingEnd="15dp"
-                android:text="屏幕键盘"
+                android:text="应用键盘"
                 android:textSize="13sp" />
 
             <TextView
@@ -206,7 +218,7 @@
                     android:layout_marginTop="8dp"
                     android:gravity="center"
                     android:lineSpacingMultiplier="1.25"
-                    android:text="按 OK 打开屏幕键盘，或用手机扫描二维码输入中文 / 日文关键词\n也可以直接选择上方的热门标签"
+                    android:text="按 OK 用电视键盘输入，或选择应用键盘 / 手机输入\n也可以直接选择上方的热门标签"
                     android:textColor="@color/text_muted"
                     android:textSize="13sp" />
             </LinearLayout>

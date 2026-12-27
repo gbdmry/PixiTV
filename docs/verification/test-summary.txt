@@ -1,32 +1,28 @@
-PixiTV v1.1.1 final verification summary (2026-12-26, Asia/Shanghai)
+PixiTV v1.2.0 final offline regression summary (2026-12-27, Asia/Shanghai)
 
-Test run: PIXITV_LIVE_TEST=1 PIXITV_LIVE_HTTPS_PROXY=fan.596189.xyz:443
-Command: P:\gradlew.bat --no-daemon --offline --console=plain :app:testDebugUnitTest (via ASCII P: drive mapping)
-Result: BUILD SUCCESSFUL in 21m 13s; 28 tests passed, 1 opt-in Robolectric test skipped.
+Final regression (no PIXITV_LIVE_TEST, no PIXITV_SCREENSHOT):
+Command: P:\gradlew.bat --no-daemon --offline --console=plain :app:testDebugUnitTest
+Result: BUILD SUCCESSFUL in 2m 6s; tests=36, failures=0, passed=32, skipped=4 (3 Live opt-in + 1 MainActivityRenderTest opt-in)
 
-TEST-com.pixitv.tv.HibiParserTest.xml: tests=4 failures=0 skipped=0 time=3.551s
-TEST-com.pixitv.tv.LibraryStoreTest.xml: tests=3 failures=0 skipped=0 time=0.448s
-TEST-com.pixitv.tv.LivePixivIntegrationTest.xml: tests=3 failures=0 skipped=0 time=62.287s
-TEST-com.pixitv.tv.MainActivityRenderTest.xml: tests=1 failures=0 skipped=1 time=45.706s
-TEST-com.pixitv.tv.network.NetworkRouterTest.xml: tests=4 failures=0 skipped=0 time=0.004s
-TEST-com.pixitv.tv.PixivParserTest.xml: tests=7 failures=0 skipped=0 time=0.794s
-TEST-com.pixitv.tv.ProxyConfigParserTest.xml: tests=7 failures=0 skipped=0 time=0.067s
+TEST-com.pixitv.tv.HibiParserTest.xml: tests=4 failures=0 skipped=0 time=0.21s
+TEST-com.pixitv.tv.LibraryStoreTest.xml: tests=3 failures=0 skipped=0 time=0.365s
+TEST-com.pixitv.tv.LivePixivIntegrationTest.xml: tests=3 failures=0 skipped=3 time=0.224s
+TEST-com.pixitv.tv.MainActivityRenderTest.xml: tests=1 failures=0 skipped=1 time=14.788s
+TEST-com.pixitv.tv.network.NetworkRouterTest.xml: tests=4 failures=0 skipped=0 time=0.013s
+TEST-com.pixitv.tv.PixivParserTest.xml: tests=7 failures=0 skipped=0 time=0.148s
+TEST-com.pixitv.tv.ProxyConfigParserTest.xml: tests=7 failures=0 skipped=0 time=0.025s
+TEST-com.pixitv.tv.SubscriptionParserTest.xml: tests=5 failures=0 skipped=0 time=0.314s
+TEST-com.pixitv.tv.TvImeInputDialogTest.xml: tests=2 failures=0 skipped=0 time=10.339s
 
-Live network output (system-out):
-  LIVE MIRROR OK hibiRanking=30 hibiSearch=30 pages=1 mirrorImage=57834 report=HibiAPI 镜像 · 直连 autoWorks=30
-  LIVE HTTPS OK node=fan.596189.xyz:443 works=30 bytes=96203 route=导入 「FanVPN live」HTTPS · fan.596189.xyz:443
-  LIVE OK ranking=50 search=60 pages=1 image=57834 route=官方网页 · 本机 SOCKS5 · 127.0.0.1:10808
+New tests: SubscriptionParserTest (5) covers Base64 share links, Clash YAML, JSON nodes, URL-safe base64/legacy shadowsocks, invalid content. TvImeInputDialogTest (2 Robolectric) covers system IME dialog input type/action, trimmed submit and blank validation.
 
-Build: P:\gradlew.bat --no-daemon --offline --console=plain :app:assembleRelease -> BUILD SUCCESSFUL in 9m 14s
-APK metadata: com.pixitv.tv versionCode=3 versionName=1.1.1, signer CN=PixiTV Release, RSA 4096, SHA-256 5e11f5c8f0c961f9bdb9cbf03417eaea37e8f4f4de05d4dad01542c16fca5988, v2/v3 signatures, zipalign OK
+Network note: a v1.2.0 live attempt with PIXITV_LIVE_TEST=1 and PIXITV_LIVE_HTTPS_PROXY=fan.596189.xyz:443 failed because the local v2rayN SOCKS port 10808 was not listening on this morning, direct HibiAPI timed out inside the test worker, and the FanVPN node returned a non-HibiAPI payload at that moment. Those were environment failures, so the final v1.2.0 regression above ran without the opt-in live flag. Real-network verification from v1.1.1 (28 passed / 3 Live including HTTPS tunnel) remains recorded in docs/VERIFICATION.md section 8; v1.2.0 does not change NetworkRouter/transport code.
 
-Robolectric visual flow (v1.1.0 code, same UI + old version label; copied XML at docs/verification/render-test-result.xml):
-  fullTvFlowScreenshots passed: tests=1 failures=0 skipped=0 time=157.198s; 12 screenshots in docs/screenshots/*-live.png.
-  v1.1.1 did not change layouts besides option descriptions; MainActivityRenderTest was skipped in the final v1.1.1 test run.
+Build: P:\gradlew.bat --no-daemon --offline --console=plain :app:assembleRelease -> BUILD SUCCESSFUL in 3m 55s
+APK: app/build/outputs/apk/release/app-release.apk and dist/PixiTV-v1.2.0.apk, 3,282,381 bytes
+aapt: package com.pixitv.tv versionCode=4 versionName=1.2.0, minSdk 26, targetSdk 35, TV banner present
+apksigner: v2/v3 pass; signer CN=PixiTV Release, RSA 4096, SHA-256 5e11f5c8f0c961f9bdb9cbf03417eaea37e8f4f4de05d4dad01542c16fca5988; zipalign -c 4 exit 0
+SHA-256 (dist/PixiTV-v1.2.0.apk): e0f7a4630a46a140ec8f0db4bfeaee8e19f9b8f6df968032ef30e977fa596599
 
-Physical TV update (user instruction "现在更新" at ~20:26):
-  192.168.10.5:5555, Toshiba_TV Android 11 (SDK 30), 1920x1080
-  adb install -r app-release.apk -> Success at 2026-12-26 20:27:23; versionCode=3 versionName=1.1.1
-  firstInstallTime stayed 2026-12-26 18:15:16 (upgrade in place, local data kept); cold launch TotalTime 1188ms; no FATAL EXCEPTION in recent logcat
-  docs/screenshots/tv-v1.1.1.png captured from the TV: settings page shows v1.1.1 and new proxy import/data source/image source rows.
-  Not verified on the TV: importing a proxy file through the TV file picker, FanVPN node connection on TV, Pixiv content loading on TV.
+TV: v1.2.0 was NOT installed on the user TV. The TV still runs v1.1.1 (installed 2026-12-26 20:27) until the user gives an update instruction.
+Robolectric full visual flow screenshots were not regenerated for v1.2.0; docs/verification/render-test-result.xml and *-live.png screenshots remain from the v1.1.0 flow, and tv-v1.1.1.png is the v1.1.1 physical-TV screenshot.

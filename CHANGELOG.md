@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.0 — 2026-12-27
+
+- **首页搜索支持电视系统键盘**：点击搜索框（或「电视键盘」按钮）打开应用内的系统输入法对话框；电视自带键盘或用户安装的输入法均可输入中文 / 日文 / 英文，按输入法搜索键、确定键或硬件回车直接开始搜索。原有应用内遥控器键盘保留并改名「应用键盘」，手机扫码输入保留。
+- **节点订阅链接解析**：设置 → 节点订阅链接，输入 `https://` 订阅 URL，经当前网络线路拉取并解析 Base64 节点列表、VMess / VLESS / Trojan / Shadowsocks / SSR / Hysteria2 / TUIC / WireGuard 分享链接、Clash / Mihomo YAML 与节点 JSON。结果对话框显示格式、节点总数、协议统计和前 12 个节点；设置页保存订阅 URL 与节点 / 可用线路数量。
+- **订阅中可直接使用的线路**：HTTP / HTTPS / SOCKS5 节点会被提取，可一键「导入可用线路」保存并启用「导入配置」（最多 8 条）。VMess / VLESS / Trojan / Shadowsocks 等隧道协议本轮只解析与展示，PixiTV 仍不会直接拨号它们（需继续使用 v2rayNG / Clash 等 VPN 应用）；后续可考虑接入 sing-box / Xray 内核。
+- 代理配置纯文本解析额外支持 `https://host:port#名称` 形式。
+- UI / 持久化：设置网络卡片新增「节点订阅链接」行；`TvImeInputDialog` 为搜索和订阅 URL 输入共用；`AppSettings` 新增订阅链接、节点数、可用线路数、最近解析时间字段。
+- 新增 `SubscriptionParserTest`（5 项）与 `TvImeInputDialogTest`（2 项 Robolectric）；版本号提升为 `versionCode 4` / `versionName 1.2.0`，保持同一 PixiTV 发布密钥；v1.2.0 **尚未安装到电视**，当前电视运行 v1.1.1。
+
 ## 1.1.1 — 2026-12-26
 
 - **HTTPS 正向代理支持**：新增 `ProxyKind.HTTPS` 与进程内 `HttpsProxyBridge`（仅绑定 127.0.0.1 的临时 TLS 隧道，使用系统 TLS 校验上游证书并转发 HTTP CONNECT）。`https://host:port`、JSON `type: https` / `http + tls: true`、Clash `type: https` 或 `type: http + tls: true` 均可使用。

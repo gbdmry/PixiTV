@@ -8,6 +8,7 @@ import android.text.InputType
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.Toast
@@ -22,9 +23,13 @@ import com.pixitv.tv.data.ProxyImportException
 import com.pixitv.tv.data.ProxyImportResult
 import com.pixitv.tv.data.ProxyKind
 import com.pixitv.tv.data.ProxyMode
+import com.pixitv.tv.data.SubscriptionParseException
+import com.pixitv.tv.data.SubscriptionParseResult
+import com.pixitv.tv.data.SubscriptionParser
 import com.pixitv.tv.data.attempt
 import com.pixitv.tv.databinding.PageSettingsBinding
 import com.pixitv.tv.network.NetworkRouter
+import com.pixitv.tv.network.PixivException
 import com.pixitv.tv.ui.PageController
 import com.pixitv.tv.ui.dp
 import com.pixitv.tv.ui.formatFileSize
@@ -42,12 +47,14 @@ class SettingsController(
     override val root: View get() = binding.settingsScroll
     private var diagnosing = false
     private var clearingCache = false
+    private var fetchingSubscription = false
 
     init {
         binding.aboutVersion.text = "v${BuildConfig.VERSION_NAME}"
         binding.proxyModeButton.setOnClickListener { chooseProxyMode() }
         binding.customProxyButton.setOnClickListener { editCustomProxy() }
         binding.importProxyButton.setOnClickListener { onImportProxyFile() }
+        binding.subscriptionButton.setOnClickListener { editSubscriptionUrl() }
         binding.apiSourceButton.setOnClickListener { chooseApiSource() }
         binding.imageSourceButton.setOnClickListener { chooseImageSource() }
         binding.diagnoseButton.setOnClickListener { diagnose() }
@@ -85,6 +92,12 @@ class SettingsController(
         binding.customProxyValue.text = settings.customProxy.ifBlank { "未设置" }
         binding.importProxyValue.text = settings.importedProxies.takeIf { it.isNotEmpty() }
             ?.let { "${it.size} 条线路" } ?: "未导入"
+        binding.subscriptionValue.text = when {
+            settings.subscriptionNodeCount > 0 ->
+                "${settings.subscriptionNodeCount} 节点 · ${settings.subscriptionUsableCount} 可用"
+            settings.subscriptionUrl.isNotBlank() -> "上次解析为空"
+            else -> "未解析"
+        }
         binding.apiSourceValue.text = settings.apiSourceMode.label
         binding.imageSourceValue.text = settings.imageSourceMode.label
         binding.safeValue.text = if (settings.onlySafe) "已开启" else "已关闭"
@@ -242,6 +255,118 @@ class SettingsController(
             .setMessage(message)
             .setPositiveButton("知道了", null)
             .show()
+    }
+
+    private fun editSubscriptionUrl() {
+        if (fetchingSubscription) {
+            Toast.makeText(host, "正在获取订阅，请稍候…", Toast.LENGTH_SHORT).show()
+            return
+        }
+        TvImeInputDialog(
+            host = host,
+            title = "解析节点订阅链接",
+            hint = "https://example.com/subscribe?token=…",
+            initial = graph.settings.subscriptionUrl,
+            submitLabel = "获取并解析",
+            help = "用电视键盘输入 https:// 订阅链接；链接只保存在本机。",
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI,
+            imeAction = EditorInfo.IME_ACTION_GO,
+            maxLength = 2048,
+            onSubmit = { url -> fetchSubscription(url) },
+        ).show()
+    }
+
+    private fun fetchSubscription(url: String) {
+        if (fetchingSubscription) return
+        val trimmed = url.trim()
+        if (!trimmed.startsWith("https://", ignoreCase = true)) {
+            showImportError("订阅链接需要以 https:// 开头。请粘贴完整的订阅链接后重试。")
+            return
+        }
+        fetchingSubscription = true
+        val progress = AlertDialog.Builder(host)
+            .setTitle("节点订阅")
+            .setMessage("正在获取并解析订阅…")
+            .setCancelable(false)
+            .show()
+        host.lifecycleScope.launch {
+            val outcome = attempt {
+                withContext(Dispatchers.IO) {
+                    val raw = graph.router.getText(
+                        trimmed,
+                        referer = "",
+                        maxBytes = SubscriptionParser.MAX_INPUT_CHARS * 4L,
+                    ).text()
+                    SubscriptionParser.parse(raw)
+                }
+            }
+            runCatching { progress.dismiss() }
+            fetchingSubscription = false
+            outcome.onSuccess { parsed ->
+                graph.settings.subscriptionUrl = trimmed
+                graph.settings.subscriptionNodeCount = parsed.nodes.size
+                graph.settings.subscriptionUsableCount = parsed.proxies.size
+                graph.settings.subscriptionUpdatedAt = System.currentTimeMillis()
+                refresh()
+                showSubscriptionPreview(parsed)
+            }.onFailure { error ->
+                val message = when (error) {
+                    is SubscriptionParseException -> error.message.orEmpty()
+                    is PixivException -> error.userMessage
+                    else -> error.message ?: "未知错误"
+                }
+                showImportError("无法获取或解析订阅：$message")
+            }
+        }
+    }
+
+    private fun showSubscriptionPreview(result: SubscriptionParseResult) {
+        val shown = result.nodes.take(12)
+        val message = buildString {
+            append("格式：${result.format}\n")
+            append("解析到 ${result.nodes.size} 个节点\n")
+            append("协议：${result.protocolSummary()}\n\n")
+            append(
+                shown.mapIndexed { index, node ->
+                    "${index + 1}. ${node.name.ifBlank { "未命名" }.take(26)} · ${node.protocolLabel} ${node.server}:${node.port}"
+                }.joinToString("\n"),
+            )
+            if (result.nodes.size > shown.size) {
+                append("\n… 另有 ${result.nodes.size - shown.size} 个节点")
+            }
+            if (result.warnings.isNotEmpty()) {
+                append("\n\n提示：\n")
+                append(result.warnings.joinToString("\n") { "• $it" })
+            }
+            append("\n\n")
+            if (result.proxies.isNotEmpty()) {
+                append("可直接用于 PixiTV 的 HTTP / HTTPS / SOCKS5 线路：${result.proxies.size} 条。\n")
+                append("可点「导入可用线路」保存并启用；其它协议的节点只展示、不能直接拨号。")
+            } else {
+                append("当前订阅没有 HTTP / HTTPS / SOCKS5 线路。\n")
+                append("VMess / VLESS / Trojan / Shadowsocks 等节点已解析出来，但 PixiTV 目前不能直接拨号这些隧道协议，仍需继续使用 v2rayNG / Clash 等 VPN 应用。")
+            }
+        }
+        val builder = AlertDialog.Builder(host)
+            .setTitle("订阅解析结果")
+            .setMessage(message)
+        if (result.proxies.isNotEmpty()) {
+            builder.setNegativeButton("关闭", null)
+            builder.setPositiveButton("导入可用线路") { _, _ ->
+                graph.settings.importedProxies = result.proxies
+                graph.settings.proxyMode = ProxyMode.IMPORTED
+                refresh()
+                host.onSettingsChanged(networkChanged = true)
+                Toast.makeText(
+                    host,
+                    "已导入 ${result.proxies.size} 条可用线路并启用「导入配置」",
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+        } else {
+            builder.setPositiveButton("知道了", null)
+        }
+        builder.show()
     }
 
     private fun editCustomProxy() {

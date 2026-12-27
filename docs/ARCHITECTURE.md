@@ -207,3 +207,36 @@ OkHttp 的 `Proxy.Type.HTTP` 只向代理发送明文 HTTP CONNECT；而 FanVPN 
 - 本机用 curl 以 `https://server:443` 代理方式直连测试 FanVPN 六个节点：`fan.596189.xyz`（美国洛杉矶）、`fan.571589.xyz`（日本）、`us.132031.xyz`（美国解锁）当时返回 204；其余三个连接失败。以普通明文 `http://` 代理访问六个节点全部失败，验证了 HTTPS 正向代理是必需协议。
 - Live 测试设置 `PIXITV_LIVE_HTTPS_PROXY=fan.596189.xyz:443` 后：`NetworkRouter`（IMPORTED，单条 HTTPS 代理）经 `HttpsProxyBridge` 访问 `https://hibiapi.getloli.com/api/pixiv/rank?...`，30 条排行成功读取（96,203 字节）；输出 `LIVE HTTPS OK node=fan.596189.xyz:443 works=30 bytes=96203 route=导入 「FanVPN live」HTTPS · fan.596189.xyz:443`。
 - 提取结果位于项目外 `DS web/_fanvpn_extracted/`（`fanvpn-config.json`、`README-提取说明.txt`、`extract.js`）；没有复制进 GitHub 仓库，也未在源码归档中。
+
+## 12. v1.2.0：电视系统键盘搜索与节点订阅解析
+
+### TV 系统输入法（IME）搜索
+
+- 新增 `TvImeInputDialog`：使用真正的 `EditText`（id `android.R.id.edit`），放在应用自有样式的 `Dialog` 顶部（`Gravity.TOP | CENTER_HORIZONTAL`，760dp 宽），设置 `SOFT_INPUT_STATE_ALWAYS_VISIBLE | SOFT_INPUT_ADJUST_RESIZE` 并在 `postDelayed(180ms)` 后调用 `InputMethodManager.showSoftInput(input, SHOW_IMPLICIT)`，使遥控器按 OK 时能弹出电视当前启用的输入法。
+- `EditText` 使用 `TYPE_CLASS_TEXT`、`imeOptions=IME_ACTION_SEARCH`（订阅 URL 输入用 `IME_ACTION_GO`）；`setOnEditorActionListener` 监听搜索 / 完成 / 前往 action 与硬件 Enter，提交前 `trim()`，空值时 `setError("请先输入内容")` 不关闭；对话框「搜索」按钮也提交，取消 / 返回关闭。
+- `SearchController` 改动：
+  - `searchBox` 点击与新增 `tvKeyboardToggle`（「电视键盘」）调用 `openTvKeyboard()`；空查询时按搜索 / MENU / 重试也打开电视键盘。
+  - 原 `keyboardToggle` 改名为「应用键盘」，继续调用 `TvKeyboardDialog`；`phoneToggle` 手机二维码输入保持不变。
+  - `onHidden()` / `openKeyboard()` / `openPhonePanel()` 会关闭 IME 对话框；`onDismissed` 将焦点还给 `searchBox`。搜索提交仍走原有 `submitSearch(keyword)`，不改变分页 / 缓存 / 过滤逻辑。
+- 布局 `page_search.xml` 新增按钮 id `tvKeyboardToggle`；搜索框占位文案与空状态文案说明三种输入方式。新 IME 对话框共用给「设置 → 节点订阅链接」的 URL 输入。
+- Robolectric 测试 `TvImeInputDialogTest`：验证初始值、`inputType`、`IME_ACTION_SEARCH`、编辑器 action 提交 trim 后文本并关闭、空输入不提交且对话框保持显示。测试使用普通 Activity + 真实 Dialog/EditText；不依赖外部 IME。
+
+### 节点订阅链接解析
+
+- `SubscriptionParser`（纯 Kotlin，无 Android 依赖）只做解析，不负责网络；`SettingsController.fetchSubscription(url)` 用 `NetworkRouter.getText(url, referer = "", maxBytes = 2 MB)` 在 IO 线程拉取，再用解析器在本地解析，结果回主线程：
+  - 仅接受 `https://` 订阅 URL（网络层同时受 Manifest `usesCleartextTraffic=false` 保护）。
+  - `SubscriptionParseResult(nodes, proxies, format, warnings)`；`SubscriptionNode(name, protocol, server, port)`（`protocolLabel` 与 `protocolSummary()` 用于界面显示）；`proxies` 只包含 `ProxyEndpoint`（HTTP / HTTPS / SOCKS5）。
+  - 输入上限 `MAX_INPUT_CHARS = 512K`、最多 `MAX_NODES = 300`，可用代理最多 8 条（继承 `ProxyConfigParser` 规则）；重复节点按协议 + 主机 + 端口 + 名称去重。
+- 格式自动识别（递归深度最多 2 层 Base64）：
+  1. JSON：`[]`、或对象中的 `proxies/servers/nodes/outbounds/endpoints` 数组、或单个节点对象；`type/protocol` 从 `type/protocol/scheme` 读取，主机从 `server/host/address/add` 或 V2Ray `settings.servers[0]/vnext[0]` 读取，端口同源；带 `flag` 的 FanVPN 风格无 type 节点推断为 `https`；忽略 `direct/freedom/block/blackhole/dns/selector/urltest/reject` outbound。
+  2. Clash / Mihomo YAML：轻量扫描顶层 `proxies:` 列表（块式与 `- {…}` 行内 map），解析 `name/type/server/port` 及 `tls`；`type: http` + `tls: true` 归一为 `https`；其它协议保留为对应协议名。
+  3. 明文分享链接：逐行解析 `vmess://`（Base64 JSON → `add/port/ps`）、`vless://`、`trojan://`、`ss://`（SIP002 与旧式整体 Base64）、`ssr://`、`hysteria://`、`hysteria2://`/`hy2://`、`tuic://`、`wireguard://`，以及 `http/https/socks5`。名称来自 URL fragment（UTF-8 URL 解码）或 `ps/remarks`，缺省为“协议 host:port”。IPv6 主机名支持 `[::1]:port`（ss/ssr 的简化解析不保证支持所有 IPv6 写法）。
+  4. Base64：先检测明文格式；否则用 `java.util.Base64` 解码（兼容 URL-safe、无填充、换行），再递归识别为 `Base64 → 节点链接列表/Clash YAML/JSON`。失败时抛 `SubscriptionParseException` 中文提示。
+- 可用代理提取：每一层调用 `ProxyConfigParser.parse(text)`（捕获异常）；仅取得 `ProxyEndpoint`（含 HTTPS 的 `type: https` / `http + tls: true` / `https://` 行），聚合、去重、最多 8 条。`ProxyConfigParser.parsePlainText` 新增识别 `https://host:port#名称` 的 fragment 名称。
+- **能力边界**：`SubscriptionNode` 目前只用于解析 / 展示；没有 VMess/VLESS/Trojan/SS 等出站实现或内核。解析结果仅把 HTTP/HTTPS/SOCKS5 节点放入 `proxies`，用户点击「导入可用线路」后才写入 `AppSettings.importedProxies` 并切「导入配置」；VMess 等协议节点不能直接联网。后续如接入 sing-box / Xray 内核（本次未做），可利用已经解析出的节点字段。
+- UI / 持久化：
+  - `page_settings.xml` 网络卡片新增 `subscriptionButton` / `subscriptionValue` 行（在导入配置文件与 Pixiv 数据源之间）。
+  - `SettingsController.editSubscriptionUrl()` 使用 `TvImeInputDialog`（`TYPE_TEXT_VARIATION_URI`、`IME_ACTION_GO`、2048 字符上限）输入 URL；`fetchSubscription` 显示不可取消进度对话框，失败用中文提示；成功后将 URL、节点数、可用数、更新时间写入 `SettingsStore` 并显示「订阅解析结果」。
+  - 结果对话框最多列 12 个节点，显示格式、总节点数、`protocolSummary()` 与 warnings；有 `proxies` 时正按钮「导入可用线路」写入并切换到「导入配置」，无可用线路时仅「知道了」。
+  - `AppSettings` 新增 `subscriptionUrl`、`subscriptionNodeCount`、`subscriptionUsableCount`、`subscriptionUpdatedAt`；`SettingsStore` 对应 key 为 `subscription_url`、`subscription_node_count`、`subscription_usable_count`、`subscription_updated_at`。
+- 测试：`SubscriptionParserTest` 5 项覆盖 Base64 分享链接（VMess/VLESS/Trojan/SS/Hysteria2/HTTPS）、Clash YAML（包括 `http + tls: true` 与可导入代理提取）、JSON 节点（含 FanVPN 风格 HTTPS）、URL-safe 无填充 Base64 + 旧式 Shadowsocks、非法输入。另有 `TvImeInputDialogTest` 2 项。

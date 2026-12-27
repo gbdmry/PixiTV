@@ -44,6 +44,10 @@ data class AppSettings(
     val proxyMode: ProxyMode = ProxyMode.AUTO,
     val customProxy: String = "",
     val importedProxies: List<ProxyEndpoint> = emptyList(),
+    val subscriptionUrl: String = "",
+    val subscriptionNodeCount: Int = 0,
+    val subscriptionUsableCount: Int = 0,
+    val subscriptionUpdatedAt: Long = 0L,
     val apiSourceMode: ApiSourceMode = ApiSourceMode.AUTO,
     val imageSourceMode: ImageSourceMode = ImageSourceMode.AUTO,
     val onlySafe: Boolean = true,
@@ -71,6 +75,22 @@ class SettingsStore(context: Context) {
         }.getOrDefault(emptyList())
         set(value) { prefs.edit().putString(KEY_IMPORTED_PROXIES, json.encodeToString(value)).apply() }
 
+    var subscriptionUrl: String
+        get() = prefs.getString(KEY_SUBSCRIPTION_URL, "") ?: ""
+        set(value) { prefs.edit().putString(KEY_SUBSCRIPTION_URL, value.trim()).apply() }
+
+    var subscriptionNodeCount: Int
+        get() = prefs.getInt(KEY_SUBSCRIPTION_NODE_COUNT, 0)
+        set(value) { prefs.edit().putInt(KEY_SUBSCRIPTION_NODE_COUNT, value).apply() }
+
+    var subscriptionUsableCount: Int
+        get() = prefs.getInt(KEY_SUBSCRIPTION_USABLE_COUNT, 0)
+        set(value) { prefs.edit().putInt(KEY_SUBSCRIPTION_USABLE_COUNT, value).apply() }
+
+    var subscriptionUpdatedAt: Long
+        get() = prefs.getLong(KEY_SUBSCRIPTION_UPDATED_AT, 0L)
+        set(value) { prefs.edit().putLong(KEY_SUBSCRIPTION_UPDATED_AT, value).apply() }
+
     var apiSourceMode: ApiSourceMode
         get() = runCatching { ApiSourceMode.valueOf(prefs.getString(KEY_API_SOURCE, ApiSourceMode.AUTO.name)!!) }
             .getOrDefault(ApiSourceMode.AUTO)
@@ -93,6 +113,10 @@ class SettingsStore(context: Context) {
         proxyMode = proxyMode,
         customProxy = customProxy,
         importedProxies = importedProxies,
+        subscriptionUrl = subscriptionUrl,
+        subscriptionNodeCount = subscriptionNodeCount,
+        subscriptionUsableCount = subscriptionUsableCount,
+        subscriptionUpdatedAt = subscriptionUpdatedAt,
         apiSourceMode = apiSourceMode,
         imageSourceMode = imageSourceMode,
         onlySafe = onlySafe,
@@ -103,6 +127,10 @@ class SettingsStore(context: Context) {
         const val KEY_PROXY_MODE = "proxy_mode"
         const val KEY_CUSTOM_PROXY = "custom_proxy"
         const val KEY_IMPORTED_PROXIES = "imported_proxies"
+        const val KEY_SUBSCRIPTION_URL = "subscription_url"
+        const val KEY_SUBSCRIPTION_NODE_COUNT = "subscription_node_count"
+        const val KEY_SUBSCRIPTION_USABLE_COUNT = "subscription_usable_count"
+        const val KEY_SUBSCRIPTION_UPDATED_AT = "subscription_updated_at"
         const val KEY_API_SOURCE = "api_source"
         const val KEY_IMAGE_SOURCE = "image_source"
         const val KEY_ONLY_SAFE = "only_safe"

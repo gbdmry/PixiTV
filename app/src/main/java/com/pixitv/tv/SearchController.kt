@@ -47,6 +47,7 @@ class SearchController(
     private var searchJob: Job? = null
     private var phoneJob: Job? = null
     private var keyboard: TvKeyboardDialog? = null
+    private var tvImeDialog: TvImeInputDialog? = null
     private var phonePanelOpen = false
 
     init {
@@ -57,15 +58,16 @@ class SearchController(
                 if (dy > 0) maybeLoadMore()
             }
         })
-        binding.searchBox.setOnClickListener { openKeyboard() }
+        binding.searchBox.setOnClickListener { openTvKeyboard() }
+        binding.tvKeyboardToggle.setOnClickListener { openTvKeyboard() }
         binding.keyboardToggle.setOnClickListener { openKeyboard() }
         binding.searchConfirm.setOnClickListener {
-            if (currentQuery.isNotBlank()) submitSearch(currentQuery, forceRefresh = true) else openKeyboard()
+            if (currentQuery.isNotBlank()) submitSearch(currentQuery, forceRefresh = true) else openTvKeyboard()
         }
         binding.phoneToggle.setOnClickListener { togglePhonePanel() }
         binding.phoneClose.setOnClickListener { closePhonePanel() }
         binding.searchRetry.setOnClickListener {
-            if (currentQuery.isNotBlank()) submitSearch(currentQuery, forceRefresh = true) else openKeyboard()
+            if (currentQuery.isNotBlank()) submitSearch(currentQuery, forceRefresh = true) else openTvKeyboard()
         }
         HOT_TAGS.forEach { tag ->
             val chip = host.makeChip("#$tag")
@@ -81,6 +83,7 @@ class SearchController(
 
     override fun onHidden() {
         closeKeyboard()
+        closeTvKeyboard()
         if (phonePanelOpen) closePhonePanel(focusToggle = false)
     }
 
@@ -111,7 +114,7 @@ class SearchController(
             submitSearch(currentQuery, forceRefresh = true)
             Toast.makeText(host, "正在刷新搜索结果…", Toast.LENGTH_SHORT).show()
         } else {
-            openKeyboard()
+            openTvKeyboard()
         }
         return true
     }
@@ -123,6 +126,7 @@ class SearchController(
     }
 
     private fun openKeyboard() {
+        closeTvKeyboard()
         if (keyboard != null) return
         val dialog = TvKeyboardDialog(
             host = host,
@@ -142,6 +146,32 @@ class SearchController(
         keyboard = null
     }
 
+    /** 打开电视系统键盘（InputMethodManager），提交后走同一套搜索流程。 */
+    private fun openTvKeyboard() {
+        if (tvImeDialog != null) return
+        val dialog = TvImeInputDialog(
+            host = host,
+            title = "用电视键盘搜索",
+            hint = "输入关键词，支持中文 / 日文",
+            initial = currentQuery,
+            submitLabel = "搜索",
+            onSubmit = { keyword -> submitSearch(keyword) },
+            onDismissed = {
+                tvImeDialog = null
+                if (root.visibility == View.VISIBLE && !phonePanelOpen) {
+                    binding.searchBox.requestFocus()
+                }
+            },
+        )
+        tvImeDialog = dialog
+        dialog.show()
+    }
+
+    private fun closeTvKeyboard() {
+        tvImeDialog?.dismiss()
+        tvImeDialog = null
+    }
+
     private fun showDiscover() {
         hasSearched = false
         binding.searchDiscover.visibility = View.VISIBLE
@@ -156,7 +186,7 @@ class SearchController(
 
     private fun updateInput() {
         if (currentQuery.isBlank()) {
-            binding.searchInput.text = "按 OK 输入关键词"
+            binding.searchInput.text = "按 OK 用电视键盘输入关键词"
             binding.searchInput.setTextColor(ContextCompat.getColor(host, R.color.text_muted))
         } else {
             binding.searchInput.text = currentQuery
@@ -186,7 +216,7 @@ class SearchController(
     private fun submitSearch(keyword: String, forceRefresh: Boolean = false) {
         val query = keyword.trim()
         if (query.isEmpty()) {
-            openKeyboard()
+            openTvKeyboard()
             return
         }
         currentQuery = query
@@ -297,6 +327,7 @@ class SearchController(
 
     private fun openPhonePanel() {
         closeKeyboard()
+        closeTvKeyboard()
         phonePanelOpen = true
         binding.phonePanel.visibility = View.VISIBLE
         binding.phoneQr.visibility = View.GONE

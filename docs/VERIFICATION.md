@@ -158,3 +158,28 @@ LIVE OK ranking=50 search=60 pages=1 image=57834 route=官方网页 · 本机 SO
 - `am start -W -n com.pixitv.tv/.MainActivity` 冷启动成功，TotalTime 1188ms；`mResumedActivity` 为 `com.pixitv.tv/.MainActivity`；近期 logcat 无 FATAL EXCEPTION / ANR。
 - 真机截图：`docs/screenshots/tv-v1.1.1.png`（1920×1080，自电视截取）；显示 v1.1.1 设置页，含“导入代理配置文件”“Pixiv 数据源”“Pixiv 图片镜像源”等新选项与 v1.1.1 侧栏版本号，焦点保留在“Pixiv 数据源”。截图前未向电视注入额外方向键，仅执行了重启应用与截图。
 - 真机未覆盖：通过电视文件选择器实际选择并导入文件（电视无鼠标 / 键盘时 SAF 界面操作待用户试用）、导入 FanVPN 节点后在电视上的实际连通性、Pixiv 内容实际加载；这些仍以电脑侧测试与用户后续操作为准。HTTPS 隧道（含 FanVPN 节点）只在电脑 JVM 中完成了真实网络验证，未在电视上直接发起此连接的测试。
+
+## 9. v1.2.0：电视键盘搜索 / 节点订阅解析（2026-12-27 上午）
+
+### 代码与测试
+
+- 搜索：新增 `TvImeInputDialog`（真正的 EditText + Dialog，唤起系统 IME；处理搜索 / 完成 / 前往 action 与硬件 Enter）；`SearchController` 的搜索框点击、新增「电视键盘」按钮、空查询 MENU / 搜索 / 重试都会打开它；原「屏幕键盘」按钮改名「应用键盘」，旧 `TvKeyboardDialog` 和手机二维码输入保留。`page_search.xml` 新增 `tvKeyboardToggle` 按钮并更新文案。
+- 订阅：新增 `SubscriptionParser`（Base64 / 明文分享链接 / Clash YAML / JSON；VMess、VLESS、Trojan、SS / SSR、Hysteria2、TUIC、WireGuard 等只解析展示；HTTP / HTTPS / SOCKS5 可提取为 `ProxyEndpoint`）；`SettingsController` / `page_settings.xml` 新增「节点订阅链接」行与输入、拉取、解析结果对话框；`AppSettings` / `SettingsStore` 新增订阅 URL、节点数、可用数、解析时间字段。`ProxyConfigParser` 支持 `https://host:port#名称`。
+- 新增测试：`SubscriptionParserTest` 5 项（Base64 分享链接列表含 HTTPS 可导入线路；Clash YAML 含 `http + tls: true`；JSON 节点含 FanVPN 风格；URL-safe 无填充 Base64 + 旧式 Shadowsocks；非法输入）与 `TvImeInputDialogTest` 2 项 Robolectric（系统键盘对话框的输入类型 / action、trim 提交与关闭、空值校验）。首次运行发现 Clash `http + tls:true` 的节点协议未归一为 https，已修复并重跑通过。
+- **最终离线回归**（未设置 `PIXITV_LIVE_TEST` / `PIXITV_SCREENSHOT`）：`P:\gradlew.bat --no-daemon --offline --console=plain :app:testDebugUnitTest` → `BUILD SUCCESSFUL in 2m 6s`；**36 项测试：32 通过、0 失败、4 跳过**（3 项 Live + 1 项 Robolectric 全流程截图均需显式 env 开启）。
+  - HibiParser 4、LibraryStore 3、NetworkRouter 4、PixivParser 7、ProxyConfigParser 7、SubscriptionParser 5、TvImeInputDialog 2 = 32 通过。
+  - LivePixivIntegrationTest 3 跳过、MainActivityRenderTest 1 跳过。
+- 网络环境说明：本轮曾尝试 `PIXITV_LIVE_TEST=1 PIXITV_LIVE_HTTPS_PROXY=fan.596189.xyz:443` 运行 Live，三项失败：本机 `127.0.0.1:10808` 已无监听（v2rayN 本轮未运行 → Connection refused）；HibiAPI 直连在测试进程内请求超时（随后 curl 可返回 200）；FanVPN 节点此次返回的 HibiAPI 响应缺少 `illusts`（可能节点 / 出口异常）。这些是外部网络 / 节点状态问题，不是 v1.2.0 新增解析逻辑导致；v1.2.0 没有改动 NetworkRouter 传输实现。最终以上述 32 项离线回归作为发布门槛；v1.1.1 的真实网络结果保留在 §8。
+
+### v1.2.0 构建
+
+- `P:\gradlew.bat --no-daemon --offline --console=plain :app:assembleRelease` → `BUILD SUCCESSFUL in 3m 55s`。
+- APK：`app/build/outputs/apk/release/app-release.apk` / `dist/PixiTV-v1.2.0.apk`，3,282,381 字节；SHA-256 `e0f7a4630a46a140ec8f0db4bfeaee8e19f9b8f6df968032ef30e977fa596599`。
+- `aapt dump badging`：`com.pixitv.tv`，versionCode=4，versionName=1.2.0，minSdk 26，targetSdk 35，TV banner 与 leanback-launchable-activity 存在，Wi-Fi required=false。
+- `apksigner verify --verbose --print-certs`：v2 / v3 通过；签名证书仍为 `CN=PixiTV Release, OU=Android TV, O=PixiTV, C=CN`，RSA 4096，SHA-256 `5E:11:F5:C8:F0:C9:61:F9:BD:B9:CB:F0:34:17:EA:EA:37:E8:F4:F4:DE:05:D4:DA:D0:15:42:C1:6F:CA:59:88`；`zipalign -c 4` 通过。
+- 发布资料与证据：`docs/verification/aapt-badging.txt`、`apksigner.txt`、`test-summary.txt`；源码归档与 SHA256 见 `dist/`。
+
+### 真机安装状态
+
+- **v1.2.0 未安装到电视**（遵守此前“下指令后再更新”的约定）。电视当前仍是 2026-12-26 20:27 安装的 v1.1.1；`tv-v1.1.1.png` 是最后一次真机截图，不代表 v1.2.0。
+- v1.2.0 的电视系统键盘、订阅链接输入与解析未在实体电视上实测；当前依据为 Robolectric 对话框测试、编译 / 打包与资源绑定检查。等待用户说“更新”后再覆盖安装并做真机截图 / 键盘验证。

@@ -107,6 +107,11 @@ object ProxyConfigParser {
                 if (name.isEmpty()) name = comment.take(40)
                 line = line.substring(0, inlineComment.range.first).trim()
             }
+            val fragmentIndex = if (line.contains("://")) line.indexOf('#') else -1
+            if (fragmentIndex > 0) {
+                if (name.isEmpty()) name = line.substring(fragmentIndex + 1).trim().take(40)
+                line = line.substring(0, fragmentIndex).trim()
+            }
             val spec = NetworkRouter.parseProxySpec(line)
             if (spec != null) {
                 output += spec.toEndpoint(name)
