@@ -38,6 +38,7 @@ class ArtworkImageLoader(
         maxDimension: Int = 720,
         targetAlpha: Float = 1f,
         fallbackUrls: List<String> = emptyList(),
+        keepExisting: Boolean = false,
         onResult: ((Boolean) -> Unit)? = null,
     ) {
         cancel(imageView)
@@ -57,7 +58,7 @@ class ArtworkImageLoader(
                 return
             }
         }
-        imageView.setImageDrawable(null)
+        if (!keepExisting) imageView.setImageDrawable(null)
         val job = scope.launch {
             var bitmap: Bitmap? = null
             var loadedKey: String? = null
@@ -78,9 +79,15 @@ class ArtworkImageLoader(
                 val loaded = bitmap
                 if (loaded != null && loadedKey != null) {
                     memory.put(loadedKey, loaded)
-                    imageView.alpha = 0f
-                    imageView.setImageBitmap(loaded)
-                    imageView.animate().alpha(targetAlpha).setDuration(180L).start()
+                    if (keepExisting) {
+                        // 渐进式原图：保持当前标准高清画面，直到原图已经完整解码再一次性替换。
+                        imageView.alpha = targetAlpha
+                        imageView.setImageBitmap(loaded)
+                    } else {
+                        imageView.alpha = 0f
+                        imageView.setImageBitmap(loaded)
+                        imageView.animate().alpha(targetAlpha).setDuration(180L).start()
+                    }
                     onResult?.invoke(true)
                 } else {
                     Log.w(TAG, "Image failed after ${candidates.size} source(s): ${lastError?.javaClass?.simpleName}")
@@ -89,6 +96,32 @@ class ArtworkImageLoader(
             }
         }
         imageView.setTag(R.id.tag_image_job, job)
+    }
+
+    /**
+     * 预取相邻页 / 下一批图片到磁盘与内存缓存，不绑定 ImageView、不改变当前画面。
+     * 只预取调用方指定的尺寸（例如标准高清）；原图仍只在查看某一页时按需获取。
+     */
+    fun prefetch(urls: List<String>, maxDimension: Int = 2200) {
+        val candidates = urls.filter { it.isNotBlank() }.distinct()
+        if (candidates.isEmpty()) return
+        scope.launch {
+            if (candidates.any { memory.get(memoryKey(it, maxDimension)) != null }) return@launch
+            if (candidates.any { synchronized(lock) { diskFile(it).isFile } }) return@launch
+            var loadedKey: String? = null
+            for (candidate in candidates) {
+                try {
+                    val bitmap = loadBitmap(candidate, maxDimension)
+                    loadedKey = memoryKey(candidate, maxDimension)
+                    memory.put(loadedKey, bitmap)
+                    break
+                } catch (error: Throwable) {
+                    if (error is kotlinx.coroutines.CancellationException) throw error
+                    Log.w(TAG, "Image prefetch failed (${hostOf(candidate)}): ${error.javaClass.simpleName}")
+                }
+            }
+            if (loadedKey == null) Log.w(TAG, "Image prefetch failed for ${candidates.size} source(s)")
+        }
     }
 
     fun cancel(imageView: ImageView) {

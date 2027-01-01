@@ -217,35 +217,103 @@ class ViewerActivity : PixiActivity() {
         binding.viewerError.visibility = View.GONE
         val wantOriginal = allowOriginal && graph.settings.loadOriginal &&
             page.originalUrl.isNotBlank() && page.originalUrl != page.regularUrl
-        val urls = ImageSourceResolver.pageUrls(page, wantOriginal, graph.settings.imageSourceMode)
-        if (urls.isEmpty()) {
+        val previewUrls = ImageSourceResolver.pageUrls(page, false, graph.settings.imageSourceMode)
+        if (previewUrls.isEmpty()) {
             onPageFailed(token)
             return
         }
         binding.viewerQuality.text = when {
-            wantOriginal -> "原图"
+            wantOriginal -> "标准"
             page.regularUrl == summary.coverUrl -> "封面"
             else -> "标准"
         }
         updateChromeInfo()
         binding.viewerQuality.post {
             if (token != loadGeneration) return@post
+            // 渐进式加载：先显示标准高清（约 1200px 级别），立刻可看、可翻页、可放大；
+            // 开启「全屏查看时加载原图」时，再在后台把当前页换成原图。
             graph.images.load(
                 binding.zoomImage,
-                urls.firstOrNull().orEmpty(),
-                maxDimension = if (wantOriginal) 3600 else 2200,
-                fallbackUrls = urls.drop(1),
+                previewUrls.firstOrNull().orEmpty(),
+                maxDimension = 2200,
+                fallbackUrls = previewUrls.drop(1),
             ) { success ->
                 if (token != loadGeneration) return@load
                 if (success) {
                     onPageLoaded(token)
+                    prefetchAdjacentStandard(target)
+                    if (wantOriginal) upgradeToOriginal(target, token)
                 } else if (wantOriginal) {
-                    // 原图可能过大 / 不存在；静默回退到标准图。
-                    loadPage(target, allowOriginal = false)
+                    // 标准图源偶尔失败时仍尝试一次原图，避免直接报错。
+                    loadOriginalFallback(target, token)
                 } else {
                     onPageFailed(token)
                 }
             }
+        }
+    }
+
+    /**
+     * 标准高清已显示后，在后台下载当前页原图；下载并解码完成前不替换 ImageView，
+     * 因此不会出现重新转圈 / 空白；失败则继续保留标准高清。
+     */
+    private fun upgradeToOriginal(target: Int, token: Int) {
+        val page = pages.getOrNull(target) ?: return
+        if (token != loadGeneration || index != target) return
+        val originalUrls = ImageSourceResolver.pageUrls(page, true, graph.settings.imageSourceMode)
+        if (originalUrls.isEmpty()) return
+        graph.images.load(
+            binding.zoomImage,
+            originalUrls.firstOrNull().orEmpty(),
+            maxDimension = 3600,
+            fallbackUrls = originalUrls.drop(1),
+            keepExisting = true,
+        ) { success ->
+            if (token != loadGeneration || index != target) return@load
+            if (success) {
+                binding.viewerQuality.text = "原图"
+            } else {
+                binding.viewerQuality.text = "标准"
+            }
+        }
+    }
+
+    private fun loadOriginalFallback(target: Int, token: Int) {
+        val page = pages.getOrNull(target) ?: return
+        if (token != loadGeneration) return
+        val originalUrls = ImageSourceResolver.pageUrls(page, true, graph.settings.imageSourceMode)
+        if (originalUrls.isEmpty()) {
+            onPageFailed(token)
+            return
+        }
+        binding.viewerQuality.text = "原图"
+        graph.images.load(
+            binding.zoomImage,
+            originalUrls.firstOrNull().orEmpty(),
+            maxDimension = 3600,
+            fallbackUrls = originalUrls.drop(1),
+        ) { success ->
+            if (token != loadGeneration) return@load
+            if (success) {
+                onPageLoaded(token)
+                prefetchAdjacentStandard(target)
+            } else {
+                onPageFailed(token)
+            }
+        }
+    }
+
+    /** 只预取相邻页的标准高清图；不预取相邻页原图，原图仍由当前页按需补齐。 */
+    private fun prefetchAdjacentStandard(target: Int) {
+        if (pages.size <= 1) return
+        for (neighbor in listOf(target - 1, target + 1)) {
+            if (neighbor !in pages.indices) continue
+            val urls = ImageSourceResolver.pageUrls(
+                pages[neighbor],
+                original = false,
+                mode = graph.settings.imageSourceMode,
+            )
+            graph.images.prefetch(urls, maxDimension = 2200)
         }
     }
 

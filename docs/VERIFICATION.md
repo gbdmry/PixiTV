@@ -224,3 +224,25 @@ LIVE OK ranking=50 search=60 pages=1 image=57834 route=官方网页 · 本机 SO
 - **真机浏览器唤起**：在账号页按 OK 点击「用电视浏览器登录」后，设备日志出现 `ActivityTaskManager: START u0 {act=android.intent.action.VIEW dat=https://app-api.pixiv.net/... cmp=mark.via/.Trampoline} from uid 10270`（com.pixitv.tv 的 UID），系统以 Via 浏览器打开了 OAuth 登录地址。同一时段还出现过 `cmp=com.ifacetv.browser/...BrowserActivity` 的 ACTION_VIEW 启动记录（电视当时正在让用户选择默认浏览器）。过滤后的日志摘录见 `docs/verification/tv-login-browser-launch.txt`。
 - **尚未真机验证**：未输入任何真实 Pixiv 账号 / 密码，也未完成真实授权码交换、`pixiv://account/login` 回调到 PixiTV、登录后的公开 / 私密收藏加载、关注新作、令牌刷新与退出登录。测试期间电视用户有自行操作（打开了 Hiddify、选择默认浏览器等），因此没有把后续画面状态归因于 PixiTV。自动化未代替真实登录。
 - 登录与账号 API 依赖的 `app-api.pixiv.net` / `oauth.secure.pixiv.net` 不在 HibiAPI 镜像覆盖范围内；电视需通过可用的网络代理 / VPN 访问这些官方域名（v1.2.0 真机上曾验证官方网页接口经导入的 FanVPN HTTPS 节点可用，但 app-api / oauth 域名尚未单独验证）。
+
+## 11. v1.4.0：渐进式原图加载与相邻页预取（2027-01-01）
+
+### 需求与实现
+
+- 需求（用户确认）：保持图片最高质量的同时提升全屏加载速度。采用方案：先显示标准高清（约 1200px 等级），后台下载当前页原图，完成后无感替换，标记「标准」→「原图」；预取相邻页标准高清，原图只按需给当前页补齐。
+- `ArtworkImageLoader.load` 增加 `keepExisting: Boolean = false`（位于 `onResult` 参数之前以保留尾部 lambda 兼容）：为 true 时不清空 ImageView，后台加载 / 解码完成后 `alpha=targetAlpha` 并 `setImageBitmap` 一次性替换；失败保留当前标准图。新增 `prefetch(urls, maxDimension=2200)`：IO scope 下载首个可用标准候选写入磁盘 + 内存 LRU，不碰 ImageView / tag；已有内存或磁盘缓存则跳过。
+- `ViewerActivity.loadPage` 改为渐进流程：先用 `ImageSourceResolver.pageUrls(page, original=false)` 加载标准高清（`maxDimension=2200`）；`onPageLoaded` 后 `prefetchAdjacentStandard(target)`（仅 `target±1`，标准图，不预取相邻原图），若开启「加载原图」则 `upgradeToOriginal`（原图 URL 按图片源优先级，`maxDimension=3600`，`keepExisting=true`）。原图成功且 token / index 仍当前 → 标记「原图」；失败保持「标准」，原图任务随翻页 `cancel(imageView)` 取消。标准图源全部失败时 `loadOriginalFallback` 直接尝试原图；若也失败显示错误可重试。非原图模式不变。
+- 质量：最终为原图文件解码；未开原图时仍标准高清。已知限制：原图升级完成时若正在放大，`ZoomImageView.setImageDrawable` 的 `post fitToView` 会把画面重置为适合屏幕；未实现按缩放级别按需请求原图。
+- 文档：README「渐进式原图加载（v1.4.0）」小节、ARCHITECTURE §14、CHANGELOG、`dist/RELEASE_NOTES_v1.4.0.md`；版本 `versionCode=6` / `versionName=1.4.0`。
+
+### 自动回归
+
+- 命令：`P:\gradlew.bat --no-daemon --offline --console=plain :app:testDebugUnitTest`（未设置 `PIXITV_LIVE_TEST` / `PIXITV_SCREENSHOT`）→ `BUILD SUCCESSFUL`。
+- **43 项测试：39 通过、0 失败、4 跳过**（3 项 Live + 1 项 MainActivityRenderTest）。测试类与 v1.3.0 相同：AccountClientTest 6、NetworkRouterAppRequestTest 1、TvImeInputDialogTest 2、SubscriptionParserTest 5、ProxyConfigParserTest 7、PixivParserTest 7、NetworkRouterTest 4、HibiParserTest 4、LibraryStoreTest 3 = 39 通过。
+- 本轮**未新增**渐进式 UI / prefetch 的自动化用例；`ArtworkImageLoader` 依赖 Android ImageView / 网络，未做 JVM 单元测试。已通过编译、既有回归与代码审查，但渐进流程 / 预取速度 / 原图升级后在电视上的真实交互仍需后续验证。
+- 编译问题：第一次 `compileDebugKotlin` 失败，原因是在 `onResult` 后再添加 `keepExisting` 造成重载 / 尾部 lambda 绑定错误（`Too many arguments for 'fun load(...)'`）；把 `keepExisting` 调整到 `onResult` 之前后通过。
+
+### v1.4.0 构建
+
+- 构建 `assembleRelease` 与签名 / 校验结果见 `docs/verification/test-summary.txt`、`aapt-badging.txt`、`apksigner.txt`；APK 哈希以 `dist/SHA256SUMS.txt` 为准。
+- **按用户要求，本轮没有对电视进行任何操作**；当前电视仍为 v1.3.0，v1.4.0 尚未安装，尚无 v1.4.0 真机截图。电视端设置仍停留在上一轮调整的直连 / HibiAPI 镜像 / pixiv.re / 标准高清（关闭加载原图）；是否重新开启原图并升级 v1.4.0 待用户之后指示。

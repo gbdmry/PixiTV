@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.0 — 2027-01-01
+
+- **渐进式原图加载**：开启「全屏查看时加载原图」时，预览页先加载并立即显示标准高清（large / master1200 级别），同时在后台下载当前页原图；原图下载并解码完成后直接替换画面，右上角标记由「标准」变为「原图」。原图失败则继续保留标准高清，不再白屏 / 转圈。
+- `ArtworkImageLoader.load` 新增 `keepExisting` 参数：渐进升级时不清空 ImageView，先保留已显示的标准图；`ArtworkImageLoader.prefetch(urls, maxDimension)` 新增相邻页标准高清预取（写入内存 LRU 与磁盘缓存）。
+- `ViewerActivity`：标准图加载成功 → `onPageLoaded` → 预取上一页 / 下一页标准图 → 后台 `upgradeToOriginal`；标准图源失败时会尝试一次原图；原图按图片镜像源优先级选择（`pixiv.re` 优先时走 `i.pixiv.re/img-original/...`）。未取消相邻页原图预取。
+- 质量不降：最终显示的是原图文件；标准高清只是等待期间的预览。已知限制：原图完成升级时若正在放大，画面会重新适合屏幕。
+- 版本号 `versionCode 6` / `versionName 1.4.0`；**没有对电视做任何操作**，v1.4.0 尚未安装（电视仍为 v1.3.0）。需要用户之后明确指令再更新验证。
+
 ## 1.3.0 — 2026-12-27
 
 - **Pixiv 账号登录**：侧栏新增「账号」页，使用 OAuth2 Authorization Code + PKCE；点击「用电视浏览器登录」交给电视浏览器打开 Pixiv 官方登录页，成功授权后由 `pixiv://account/login?code=…` / `pixiv-inner://...` 回调回到应用并换取 access / refresh token。支持浏览器未自动返回时粘贴回调链接。应用不接触 Pixiv 密码，令牌只保存在私有 SharedPreferences，支持自动刷新与退出清除。

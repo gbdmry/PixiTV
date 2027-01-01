@@ -277,4 +277,42 @@ OkHttp 的 `Proxy.Type.HTTP` 只向代理发送明文 HTTP CONNECT；而 FanVPN 
 
 - `AccountClientTest`（6 项，Robolectric）：token response envelope 与用户字段解析、顶层 token payload / 非法 payload、PKCE URL 与 verifier / S256 校验、`pixiv://` / `pixiv-inner://` / 纯 code 提取、登录后 logout 清除 token、App API `illusts + next_url` 解析。
 - `NetworkRouterAppRequestTest`（1 项，纯 JUnit 本地 `ServerSocket` HTTP echo）：验证 `appRequest` 的 POST 表单、Bearer、App-OS、User-Agent、`X-Client-Time`、`X-Client-Hash`、Content-Type、响应 contentType，以及 GET 不带 Authorization。
-- 未在自动化中执行真实 OAuth 授权（需要用户本人的 Pixiv 账号授权，自动化不应代替用户）；实际登录回调与账号 API 需要用户电视上验证。v1.3.0 尚未安装到电视（当前为 v1.2.0）。
+- 未在自动化中执行真实 OAuth 授权（需要用户本人的 Pixiv 账号授权，自动化不应代替用户）；实际登录回调与账号 API 需要用户电视上验证。v1.3.0 已于 2026-12-27 安装到电视（见 VERIFICATION §10），但真实登录仍未验证。
+
+## 14. v1.4.0：渐进式原图与相邻页标准图预取
+
+### 目标
+
+保持「全屏查看时加载原图」开启时，不再等待大原图下载完才显示：先显示标准高清（large / master1200 级别），后台下载并解码原图后无感替换；原图失败仍保留标准高清。原图文件仍为最高画质，不改写 / 不降采样（解码后按 maxDimension=3600 保留原始比例；显示尺寸由 ImageView 适配）。
+
+### ArtworkImageLoader
+
+- `load(...)` 新增 `keepExisting: Boolean = false`（放在 `onResult` 之前，保持尾部 lambda 绑定到 `onResult` 不变）：
+  - `keepExisting=false` 保持原有行为：先 `cancel(imageView)`、清空 `ImageView`、后台逐候选加载、成功 fade-in；失败回调 false。
+  - `keepExisting=true`（原图渐进升级）：不清空已显示的标准图，也不改 alpha 为 0；只换 `tag_image_key` / `tag_image_job` 并后台加载。原图成功且内存解码完成后，`memory.put`、`alpha=targetAlpha`、`setImageBitmap(loaded)` 一次性替换；失败时回调 false，原标准图保持不动。
+  - 内存 LRU 命中时仍直接设置（`keepExisting` 亦会触发 `ZoomImageView.setImageDrawable` 的 `post { fitToView() }`，因此升级完成时若正在放大，缩放会回到适合屏幕；已知限制）。
+- 新增 `prefetch(urls, maxDimension = 2200)`：在 loader 的 IO scope 里下载首个可用候选到磁盘缓存并解码后写入内存 LRU；不绑定 ImageView、不改变当前画面、不影响当前 `tag_image_key`；如果某候选已在内存或磁盘缓存中，跳过下载；失败只记 `PixiImages` 日志。
+- 原有 `loadBitmap`（磁盘缓存 → 网络 `router.getImage` → 解码 → 写缓存）、LRU、磁盘清理（240 files / 140MB）不变；`prefetch` 与正常 load 可能并发读盘 / 写不同 URL 文件，已有 `lock` 保护。
+
+### ViewerActivity
+
+- `loadPage(target, allowOriginal)`：
+  1. 计算 `wantOriginal = allowOriginal && settings.loadOriginal && page.originalUrl 非空且 != regularUrl`。
+  2. 始终先用 `ImageSourceResolver.pageUrls(page, original=false, mode)` 加载 **标准高清**，`maxDimension=2200`，多候选按图片源优先级回退。
+  3. `viewerQuality`：需升级时初始显示「标准」；不需要时保持「封面 / 标准」；`viewerLoading` 在标准成功后立即隐藏，`onPageLoaded(token)` 置 `pageLoaded=true`、清缩放状态、记录历史、安排 chrome 自动隐藏。
+  4. 标准成功后调用 `prefetchAdjacentStandard(target)`（仅当 pages.size>1；预取 `target-1` / `target+1` 的 `pageUrls(original=false)` 标准高清，maxDimension=2200），然后若 `wantOriginal` 调 `upgradeToOriginal(target, token)`。
+  5. `upgradeToOriginal`：用 `ImageSourceResolver.pageUrls(page, original=true, mode)`（原图 URL；`pixiv.re` 优先时即 `i.pixiv.re/img-original/...`）调用 `graph.images.load(..., maxDimension=3600, fallbackUrls=..., keepExisting=true)`。成功且 token / index 仍匹配 → `viewerQuality.text="原图"`；失败保持「标准」，不转圈、不清空画面；旧 token（已翻页）忽略回调。
+  6. 标准图源全部失败而 `wantOriginal` 为 true → `loadOriginalFallback` 再尝试一次原图 URL（`maxDimension=3600`）；成功 `onPageLoaded` 并预取相邻标准；失败 `onPageFailed`（显示错误与重试提示）。
+  7. 非原图模式保持原有行为；`loadPage` 的 token / `loadGeneration` 仍使旧回调 / 任务失效；新页 load 会 `cancel(imageView)` 取消上一页原图任务。
+- `ZoomImageView`、`ArtworkAdapter` 等未改；全屏本地历史记录时机改为标准图已显示（原图升级不重复记历史）。
+
+### 质量与权衡
+
+- 最终画质：原图成功时是 3600 像素解码上限的原图；原图失败 / 未完成时保留标准高清（约 1200px 等级），不会降为低质占位。
+- 速度：标准图先显示，用户不用等原图；相邻页标准预取使翻页命中缓存；原图只在当前页按需下载，不预取相邻原图。
+- 已知限制：升级到原图完成时若处于放大，会重新 fit；未实现按缩放级别按需请求原图；未做带宽拥塞自适应。
+
+### 测试与状态
+
+- v1.4.0 回归：`P:\gradlew.bat --no-daemon --offline --console=plain :app:testDebugUnitTest` → `BUILD SUCCESSFUL`，43 项测试 / 39 通过 / 0 失败 / 4 跳过（Live 与截图 opt-in 同上）。本轮没有为渐进式 UI 流程新增自动化用例；改动通过编译、既有回归与代码审查验证。首次编译失败因在 `onResult` 后加 `keepExisting` 导致尾部 lambda 绑定错误，调整参数顺序为 `keepExisting` 在 `onResult` 之前后编译通过。
+- 按用户要求，本轮未对电视进行任何操作；v1.4.0 未安装（电视仍为 v1.3.0）。渐进式加载、预取、原图升级和翻页速度尚待后续真机验证。

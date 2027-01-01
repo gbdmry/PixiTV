@@ -5,7 +5,7 @@
   <p>遥控器优先 · 电视键盘搜索 · Pixiv 账号登录 · 排行榜发现 · 大图鉴赏 1.6× / 2.4× 缩放 · 本地收藏与历史 · 可导入代理配置 / 节点订阅链接 · API / 图片镜像</p>
   <p>
     <img alt="Android TV 8.0+" src="https://img.shields.io/badge/Android%20TV-8.0%2B-0096FA" />
-    <img alt="version 1.3.0" src="https://img.shields.io/badge/version-1.3.0-0096FA" />
+    <img alt="version 1.4.0" src="https://img.shields.io/badge/version-1.4.0-0096FA" />
     <img alt="MIT" src="https://img.shields.io/badge/license-MIT-0096FA" />
   </p>
   <p><a href="https://github.com/gbdmry/PixiTV/releases/latest"><strong>下载最新 Release</strong></a> · <a href="https://github.com/gbdmry/PixiTV">GitHub 源码</a></p>
@@ -29,7 +29,7 @@ PixiTV 把 Pixiv 的插画 / 漫画浏览做成了一张“客厅大屏片单”
 | **排行** | 日榜 / 周榜 / 月榜 / 新人榜；5 列竖屏画廊；自动翻页加载更多（`←` 返回筛选标签） |
 | **搜索** | 热门标签一键搜索；点击搜索框唤起 **电视系统键盘（输入法）**，支持中文 / 日文；保留应用内遥控键盘（英文、数字、常见符号）；手机扫码输入；5 列结果网格与自动翻页 |
 | **作品详情** | 大图预览、标题、作者、发布时间、统计、标签、简介；本地收藏；同作者作品横向片单（官方数据源来自详情响应内嵌摘要） |
-| **全屏鉴赏** | 适合屏幕 / 1.6× / 2.4× 三档缩放；放大后方向键平移；多页作品左右翻页；信息自动隐藏；原图失败自动回退标准高清 |
+| **全屏鉴赏** | 适合屏幕 / 1.6× / 2.4× 三档缩放；放大后方向键平移；多页作品左右翻页；信息自动隐藏；**渐进式原图**：先立即显示标准高清，后台下载当前页原图完成后无感替换（标记「标准」→「原图」）；预取相邻页标准高清；原图失败保留标准图 |
 | **我的片单** | 收藏、历史全部保存在电视本地；历史记录最后看到的页码；可单独清空 |
 | **Pixiv 账号** | 通过电视浏览器完成 OAuth2 PKCE 登录；查看自己账号的**公开收藏 / 私密收藏 / 关注画师的新作**（5 列网格 + 自动翻页）；显示头像与昵称；退出登录；令牌自动刷新并只保存在本机 |
 | **代理配置导入** | 从电视文件选择器导入 `.json` / Clash YAML / `.txt` 中的 HTTP、HTTPS、SOCKS5 线路；识别 FanVPN 解密后的 `nodes` JSON；预览后应用为「导入配置」，最多 8 条按文件顺序回退 |
@@ -126,6 +126,20 @@ PixiTV 把 Pixiv 的插画 / 漫画浏览做成了一张“客厅大屏片单”
 - **镜像数据源的限制**：HibiAPI 的搜索不返回总数（界面显示“已加载 N 件”而不是“找到约 N 件”），不内嵌同作者作品列表（详情页在镜像数据源下同作者行为空）；列表每页 30 条（官方为 50 / 60），自动翻页仍然可用。
 - 公共镜像是第三方免费服务，可能限流、超时或下线；数据默认仅从本机直接发往所选的 Pixiv / HibiAPI 域名或你的代理，不经过作者的中转服务器。请勿通过公共镜像提交账号凭据。正式、稳定使用仍建议官方接口 + 可信代理。
 
+## 渐进式原图加载（v1.4.0）
+
+在 **设置 → 浏览偏好 → 全屏查看时加载原图** 保持开启时，全屏鉴赏现在不再等原图下载完才显示：
+
+1. 当前页先加载并立即显示**标准高清**（Pixiv 的 large / master1200 级别）；右上角标记为 **「标准」**，加载转圈立即结束，可以马上翻页、放大、平移。
+2. 同时在后台下载当前页的**原图**（原图 URL 按图片镜像源的优先级选取，例如 `pixiv.re` 时优先 `i.pixiv.re/img-original/...`）；下载并解码完成后直接把当前画面升级为原图，右上角标记变为 **「原图」**。
+3. 原图下载失败 / 太慢时，**继续保留已经显示的标准高清**，标记保持「标准」，不会转圈或白屏；标准高清也失败时会再尝试一次原图。
+4. 当前页出现后，后台预取 **相邻上一页 / 下一页的标准高清**（不是原图）到磁盘与内存缓存；翻页时先命中标准图，随后只给当前页按需补原图，不会提前下载相邻页的大原图。
+5. 翻页 / 退出会取消上一页未完成的标准图与原图任务；图片内存 LRU 与磁盘缓存（最多 240 个文件 / 约 140 MB）继续有效。
+
+**质量不降**：最终显示的仍是原图文件；标准高清只是等待期间的预览。注意：原图升级完成时如果已经在放大状态，画面会重新适合屏幕（当前实现的限制）。此功能在 v1.4.0 中为电脑侧实现与编译验证，**尚未在电视上实测**（用户要求先不对电视操作）；实际速度也取决于所选图片镜像与 Hiddify 节点到图片源的带宽。
+
+建议搭配：Hiddify 节点可访问时，网络代理 **直连**、数据源 **HibiAPI 镜像**、图片源 **pixiv.re**；如果原图仍然很慢，说明当前节点到 `i.pixiv.re` 的带宽有限（延迟低 ≠ 下载快），可以换节点或临时关闭「加载原图」。
+
 ## 界面预览
 
 以下图片由 Robolectric 原生图形管线驱动**真实 Activity + 真实 Pixiv 公共接口**渲染，尺寸 1920×1080，生成于 2026-12-26。时间、榜单与作品以 Pixiv 当时返回为准。
@@ -158,6 +172,8 @@ PixiTV 把 Pixiv 的插画 / 漫画浏览做成了一张“客厅大屏片单”
 
 **v1.3.0 已于 2026-12-27 14:56 按用户指令安装到电视**（`192.168.10.8:5555`，`Toshiba_TV`）：`adb install -r` 成功，`versionCode=5` / `versionName=1.3.0`，`firstInstallTime` 保持 2026-12-26 18:15:16（本机设置与已导入线路保留），冷启动 TotalTime 1452ms。真机截图：[tv-v1.3.0-account.png](docs/screenshots/tv-v1.3.0-account.png) 显示 v1.3.0 侧栏「账号」页、登录说明与「用电视浏览器登录 / 粘贴回调链接」按钮。实测点击登录按钮后，系统启动了 `mark.via` 打开 `https://app-api.pixiv.net/...` 登录地址（Android ActivityTaskManager 日志见 `docs/verification/tv-login-browser-launch.txt`）；没有代替用户输入 Pixiv 账号密码，真实授权与登录后收藏 / 关注加载待用户本人完成。
 
+**v1.4.0 尚未安装到电视**（当前电视为 v1.3.0；按用户“先不要对电视进行操作”的要求，本轮只在电脑侧改代码、测试和打包，不碰电视）。
+
 ## 网络：直连、v2rayNG 与自定义代理
 
 Pixiv 在中国大陆通常无法直连。开发与验证时，本机已安装的 **v2rayN** 正在提供 `127.0.0.1:10808` 本地 SOCKS/HTTP 入口，我通过它完成了真实排行榜、搜索、详情、分页与图片下载验证（见 [验证记录](docs/VERIFICATION.md)）；过程中 v2rayN 线路偶尔出现 TLS 握手失败，PixiTV 的网络层对此做了自动重试。用户提到的 **FanVPN 浏览器扩展**无需使用；若以后 v2rayN 不可用，可用它作为电脑浏览器侧的备用入口，但它不是 Android TV 的 `VpnService`，不能替代电视端网络。
@@ -176,10 +192,10 @@ Pixiv 在中国大陆通常无法直连。开发与验证时，本机已安装�
 
 系统要求：**Android 8.0+（API 26+）**、横屏；支持 Android TV、电视盒子、带遥控器的智能电视，也可用鼠标 / 手指导航。
 
-1. 从 [GitHub Releases](https://github.com/gbdmry/PixiTV/releases/latest) 下载发布包 `PixiTV-v1.3.0.apk`，复制到 U 盘后在电视文件管理器安装；或
-2. `adb connect <电视IP>:5555` 后执行 `adb install -r PixiTV-v1.3.0.apk`。
+1. 从 [GitHub Releases](https://github.com/gbdmry/PixiTV/releases/latest) 下载发布包 `PixiTV-v1.4.0.apk`，复制到 U 盘后在电视文件管理器安装；或
+2. `adb connect <电视IP>:5555` 后执行 `adb install -r PixiTV-v1.4.0.apk`。
 
-首次启动请在电视上允许“安装未知来源应用”。当前发布 APK 使用 **PixiTV 专用发布密钥**签名（RSA 4096，证书 `CN=PixiTV Release`），不再与 MYKS 共用演示密钥。已经装有 v1.0.0、v1.1.0、v1.1.1 或 v1.2.0 正式签名版的设备可以直接覆盖安装 v1.3.0（同一密钥、versionCode 5，数据保留）；如果你此前安装过早期演示签名包，需要先卸载旧包再安装本包（Android 不允许不同签名的同名包覆盖安装，本机收藏与历史会被清除）。详见 [发布说明](docs/RELEASING.md)。
+首次启动请在电视上允许“安装未知来源应用”。当前发布 APK 使用 **PixiTV 专用发布密钥**签名（RSA 4096，证书 `CN=PixiTV Release`），不再与 MYKS 共用演示密钥。已经装有 v1.0.0 至 v1.3.0 正式签名版的设备可以直接覆盖安装 v1.4.0（同一密钥、versionCode 6，数据保留）；如果你此前安装过早期演示签名包，需要先卸载旧包再安装本包（Android 不允许不同签名的同名包覆盖安装，本机收藏与历史会被清除）。详见 [发布说明](docs/RELEASING.md)。
 
 ## 遥控器操作
 
@@ -223,9 +239,9 @@ $env:ANDROID_HOME = 'C:\path\to\Android\Sdk'
 
 ### 测试与 Robolectric 截图
 
-- 普通单测：`.\gradlew.bat :app:testDebugUnitTest`（默认可离线运行；真实网络用例会自动跳过）。v1.3.0 有 **39 项常规单测**：在 v1.2.0 的 32 项基础上新增 `AccountClientTest`（6 项 OAuth 解析 / PKCE / 回调 / 登出 / App API 收藏解析）和 `NetworkRouterAppRequestTest`（1 项本地 HTTP 验证 App API 请求头与表单）。
+- 普通单测：`.\gradlew.bat :app:testDebugUnitTest`（默认可离线运行；真实网络用例会自动跳过）。v1.4.0 保持 **39 项常规单测**：v1.3.0 的账号 / App API / 代理导入 / 订阅解析 / 图片源 / TV 键盘用例继续通过；本轮渐进式原图与相邻页预取是图片加载流程改动，未新增自动化用例，需之后在电视上实测交互与速度。
 - 真实接口联调：设置环境变量 `PIXITV_LIVE_TEST=1` 后运行测试，共 **3 项**：① 通过本机 `127.0.0.1:10808` 的 v2rayN 访问真实官方 Pixiv 排行 / 搜索 / 详情 / 分页 / 图片；② **无代理直连** HibiAPI 排行 / 搜索 / 详情 / 分页 / 诊断 + `i.pixiv.re` 图片镜像，并验证 AUTO 官方失败时回退镜像；③ 通过 HTTPS 本地 TLS 隧道访问 FanVPN 节点代理 HibiAPI（需额外设置 `PIXITV_LIVE_HTTPS_PROXY=host:port`，未设置时该用例跳过）。v1.1.1 曾以真实网络运行通过（3 项 Live，见验证记录 §8）；v1.3.0 最终回归以不依赖真实网络的测试为准：**39 项常规单测全部通过，3 项 Live + 1 项 Robolectric 全流程截图用例按开关跳过**。真实 OAuth 登录需要用户本人在 Pixiv 官方页面授权，自动化未代替执行。
-- 全流程截图：设置 `PIXITV_SCREENSHOT=1`、`PIXITV_TEST_PROXY=127.0.0.1:10808`，运行 `:app:testDebugUnitTest --tests com.pixitv.tv.MainActivityRenderTest`。测试会依次打开首页、榜单、搜索、设置、收藏、详情与全屏鉴赏，并把 1920×1080 截图写到 `docs/screenshots/`。
+- 全流程截图：设置 `PIXITV_SCREENSHOT=1`、`PIXITV_TEST_PROXY=127.0.0.1:10808`，运行 `:app:testDebugUnitTest --tests com.pixitv.tv.MainActivityRenderTest`。测试会依次打开首页、榜单、搜索、设置、收藏、详情与全屏鉴赏，并把 1920×1080 截图写到 `docs/screenshots/`。v1.4.0 的渐进式原图 / 预取尚未重新跑该流程或真机验证。
 
 **Windows 中文路径提示**：Java 21 在 Windows 下可能按本地编码读取 Gradle 的测试 `@argfile`，导致项目路径包含中文时单测报 `ClassNotFoundException`。可将项目映射到纯 ASCII 盘符后运行测试：
 
