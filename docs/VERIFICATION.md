@@ -245,4 +245,5 @@ LIVE OK ranking=50 search=60 pages=1 image=57834 route=官方网页 · 本机 SO
 ### v1.4.0 构建
 
 - 构建 `assembleRelease` 与签名 / 校验结果见 `docs/verification/test-summary.txt`、`aapt-badging.txt`、`apksigner.txt`；APK 哈希以 `dist/SHA256SUMS.txt` 为准。
-- **按用户要求，本轮没有对电视进行任何操作**；当前电视仍为 v1.3.0，v1.4.0 尚未安装，尚无 v1.4.0 真机截图。电视端设置仍停留在上一轮调整的直连 / HibiAPI 镜像 / pixiv.re / 标准高清（关闭加载原图）；是否重新开启原图并升级 v1.4.0 待用户之后指示。
+- 实现 / 测试 / 打包期间按用户要求没有对电视操作。**2027-01-01 08:37:47 用户指令“后台更新”**：电视当时在 `192.168.10.6:5555`（`Toshiba_TV`），`adb install -r dist/PixiTV-v1.4.0.apk` 返回 `Success`；安装前 `versionCode=5 / 1.3.0`，安装后 `versionCode=6 / 1.4.0`，`firstInstallTime=2026-12-26 18:15:16` 保持、`lastUpdateTime=2027-01-01 08:37:47`，设置与线路保留。本次只后台安装，**未启动应用、未输入按键或修改设置**；`mCurrentFocus` 仍为安装前用户正在看的 `com.chinasoul.bt/com.chinasoul.bt.LauncherPink`。尚无 v1.4.0 真机截图。
+- 电视端设置仍为上一轮调整的直连 / HibiAPI 镜像 / pixiv.re / 关闭「全屏查看时加载原图」；渐进式原图与预取尚未在电视上启用实测，待用户之后打开原图并实际查看后验证。

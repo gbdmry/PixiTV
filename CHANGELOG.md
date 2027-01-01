@@ -6,7 +6,7 @@
 - `ArtworkImageLoader.load` 新增 `keepExisting` 参数：渐进升级时不清空 ImageView，先保留已显示的标准图；`ArtworkImageLoader.prefetch(urls, maxDimension)` 新增相邻页标准高清预取（写入内存 LRU 与磁盘缓存）。
 - `ViewerActivity`：标准图加载成功 → `onPageLoaded` → 预取上一页 / 下一页标准图 → 后台 `upgradeToOriginal`；标准图源失败时会尝试一次原图；原图按图片镜像源优先级选择（`pixiv.re` 优先时走 `i.pixiv.re/img-original/...`）。未取消相邻页原图预取。
 - 质量不降：最终显示的是原图文件；标准高清只是等待期间的预览。已知限制：原图完成升级时若正在放大，画面会重新适合屏幕。
-- 版本号 `versionCode 6` / `versionName 1.4.0`；**没有对电视做任何操作**，v1.4.0 尚未安装（电视仍为 v1.3.0）。需要用户之后明确指令再更新验证。
+- 版本号 `versionCode 6` / `versionName 1.4.0`。实现 / 测试 / 打包期间没有操作电视；2027-01-01 08:37:47 按用户“后台更新”指令通过 `adb install -r` 安装到电视（`versionCode=6`，`firstInstallTime` 保持、设置保留），未启动界面 / 未操作电视。渐进式原图尚未在电视上启用实测（「加载原图」仍为关闭）。
 
 ## 1.3.0 — 2026-12-27
 
